@@ -30815,11 +30815,12 @@ filename &fname0 clear;
     Valid values are "password" or "authorization_code" (unquoted).
   @param [out] outds= (work.mv_getusergroups)
     The library.dataset to be created that contains the list of groups. Format:
-  |ordinal_root|ordinal_items|version|id|implicit|name|providerId|
-  |---|---|---|---|---|---|---|
-  |1|1|1|viyagroup18|0|SAS Viyagroup18|ldap|
+  |version|id|implicit|name|providerId|
+  |---|---|---|---|---|
+  |1|viyagroup18|0|SAS Viyagroup18|ldap|
 
-  A user the server does not know returns the columns above with zero rows.
+  The output contains only the columns above, and rows without a name are
+  excluded. A user the server does not know returns zero rows.
 
 
   @version VIYA V.03.04
@@ -30830,6 +30831,7 @@ filename &fname0 clear;
   @li mf_getplatform.sas
   @li mf_getuniquefileref.sas
   @li mf_getuniquelibref.sas
+  @li mf_getuniquename.sas
 
 **/
 
@@ -30838,7 +30840,9 @@ filename &fname0 clear;
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
   );
-%local oauth_bearer;
+%local oauth_bearer libref1 model hasitems;
+%let hasitems=0;
+%let model=%mf_getuniquename();
 %if &grant_type=detect %then %do;
   %if %symexist(&access_token_var) %then %let grant_type=authorization_code;
   %else %let grant_type=sas_services;
@@ -30873,40 +30877,41 @@ proc http method='GET' out=&fname1 &oauth_bearer
           "Accept"="application/json";
 run;
 /*data _null_;infile &fname1;input;putlog _infile_;run;*/
-/* a 404 answers with a document that carries no items dataset, so the output
-  is written here instead, with the documented columns and zero rows, and the
-  JSON libref is never assigned */
+/* Build an empty model first so both paths have the same columns. */
+data work.&model;
+  length version 8 id $256 implicit 8 name $256 providerId $32;
+  stop;
+run;
+
+/* A 404 carries no items dataset. */
 %if &SYS_PROCHTTP_STATUS_CODE=404 %then %do;
   %put NOTE:  User &user not found!!;
-  data &outds;
-    length ordinal_root 8 ordinal_items 8 version 8
-      id $256 implicit 8 name $256 providerId $32;
-    call missing(of _all_);
-    stop;
-  run;
-  filename &fname1 clear;
-  %return;
 %end;
 %else %do;
   %mp_abort(iftrue=(&SYS_PROCHTTP_STATUS_CODE ne 200)
     ,mac=&sysmacroname
     ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
   )
+  libname &libref1 JSON fileref=&fname1;
+  %let hasitems=%sysfunc(exist(&libref1..items));
 %end;
-libname &libref1 JSON fileref=&fname1;
 
-/* the documented columns are declared on both paths, so a caller reads the
-  same columns whether the user has memberships or is unknown.  The lengths
-  are at least the engine's own, which are sized to the payload */
-data &outds;
-  length ordinal_root 8 ordinal_items 8 version 8
-    id $256 implicit 8 name $256 providerId $32;
-  set &libref1..items;
+data &outds(keep=version id implicit name providerId);
+  set work.&model
+    %if &hasitems %then %do;
+      &libref1..items
+    %end;
+  ;
+  if not missing(name);
 run;
 
-/* clear refs */
+proc datasets lib=work nolist;
+  delete &model;
+quit;
 filename &fname1 clear;
-libname &libref1 clear;
+%if &SYS_PROCHTTP_STATUS_CODE=200 %then %do;
+  libname &libref1 clear;
+%end;
 
 %mend mv_getusergroups;
 /**

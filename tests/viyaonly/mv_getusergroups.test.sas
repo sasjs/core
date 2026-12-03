@@ -8,6 +8,7 @@
   <h4> SAS Macros </h4>
   @li mf_getuser.sas
   @li mf_nobs.sas
+  @li mf_existvar.sas
   @li mp_assert.sas
   @li mp_assertdsobs.sas
   @li mp_assertmodel.sas
@@ -18,8 +19,7 @@
 
 /* Define the expected model independently of the macro output. */
 data work.usergroupsmodel;
-  length ordinal_root 8 ordinal_items 8 version 8 id $256 implicit 8
-    name $256 providerId $32;
+  length version 8 id $256 implicit 8 name $256 providerId $32;
   call missing(of _all_);
   stop;
 run;
@@ -40,9 +40,19 @@ run;
   iftrue=(%mf_nobs(work.usergroups)>0),
   desc=Check the user belongs to at least one group
 )
-/* Check column names, types and lengths against an independent model. */
-%mp_assertmodel(work.usergroups,base=work.usergroupsmodel,
-  desc=The listing matches the documented model,
+/* Other fields supplied by the API remain supported; check the core model
+  separately from the explicit absence of JSON engine ordinal columns. */
+%mp_assert(
+  iftrue=(%mf_existvar(work.usergroups,ordinal_root)=0 and
+    %mf_existvar(work.usergroups,ordinal_items)=0),
+  desc=The listing excludes JSON engine ordinal columns,
+  outds=work.test_results
+)
+data work.usergroups_core;
+  set work.usergroups(keep=version id implicit name providerId);
+run;
+%mp_assertmodel(work.usergroups_core,base=work.usergroupsmodel,
+  desc=The listing contains the documented field model,
   outds=work.test_results
 )
 

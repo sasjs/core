@@ -30838,7 +30838,7 @@ filename &fname0 clear;
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
   );
-%local oauth_bearer;
+%local oauth_bearer libref1 rc;
 %if &grant_type=detect %then %do;
   %if %symexist(&access_token_var) %then %let grant_type=authorization_code;
   %else %let grant_type=sas_services;

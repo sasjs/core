@@ -35,8 +35,7 @@
   @li mp_abort.sas
   @li mf_getplatform.sas
   @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
+  @li mv_getusergroupsparse.sas
 
 **/
 
@@ -45,9 +44,7 @@
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
   );
-%local oauth_bearer libref1 model hasitems;
-%let hasitems=0;
-%let model=%mf_getuniquename();
+%local oauth_bearer;
 %if &grant_type=detect %then %do;
   %if %symexist(&access_token_var) %then %let grant_type=authorization_code;
   %else %let grant_type=sas_services;
@@ -71,7 +68,6 @@ options noquotelenmax;
 /* fetching folder details for provided path */
 %local fname1;
 %let fname1=%mf_getuniquefileref();
-%let libref1=%mf_getuniquelibref();
 
 proc http method='GET' out=&fname1 &oauth_bearer
   url="&base_uri/identities/users/&user/memberships?limit=10000";
@@ -82,13 +78,6 @@ proc http method='GET' out=&fname1 &oauth_bearer
           "Accept"="application/json";
 run;
 /*data _null_;infile &fname1;input;putlog _infile_;run;*/
-/* Build an empty model first so both paths have the same columns. */
-data work.&model;
-  length version 8 id $256 implicit 8 name $256 providerId $32;
-  call missing(of _all_);
-  stop;
-run;
-
 /* A 404 carries no items dataset. */
 %if &SYS_PROCHTTP_STATUS_CODE=404 %then %do;
   %put NOTE:  User &user not found!!;
@@ -98,25 +87,8 @@ run;
     ,mac=&sysmacroname
     ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
   )
-  libname &libref1 JSON fileref=&fname1;
-  %let hasitems=%sysfunc(exist(&libref1..items));
 %end;
-
-data &outds(keep=version id implicit name providerId);
-  set work.&model
-    %if &hasitems %then %do;
-      &libref1..items
-    %end;
-  ;
-  if not missing(name);
-run;
-
-proc datasets lib=work nolist;
-  delete &model;
-quit;
+%mv_getusergroupsparse(&fname1,status=&SYS_PROCHTTP_STATUS_CODE,outds=&outds)
 filename &fname1 clear;
-%if &SYS_PROCHTTP_STATUS_CODE=200 %then %do;
-  libname &libref1 clear;
-%end;
 
 %mend mv_getusergroups;

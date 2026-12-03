@@ -1,13 +1,11 @@
 /**
   @file
   @brief Testing mv_getusergroups macro
-  @details The populated and unknown-user paths have assertions here. The empty
-    memberships branch needs an account without memberships and is not covered
-    by these integration tests.
+  @details The current-user and unknown-user paths run with VARINITCHK=ERROR.
+    A current user may legitimately have no memberships.
 
   <h4> SAS Macros </h4>
   @li mf_getuser.sas
-  @li mf_nobs.sas
   @li mp_assert.sas
   @li mp_assertdsobs.sas
   @li mp_assertmodel.sas
@@ -23,8 +21,20 @@ data work.usergroupsmodel;
   stop;
 run;
 
+/* Make this regression independent of the surrounding session options. */
+%let usergroups_varinitchk=%sysfunc(getoption(varinitchk,keyword));
 %mp_assertscope(SNAPSHOT)
+options varinitchk=error;
 %mv_getusergroups(user=%mf_getuser(), outds=work.usergroups)
+options &usergroups_varinitchk;
+%mp_assert(iftrue=(&SYS_PROCHTTP_STATUS_CODE=200),
+  desc=Current-user request returns HTTP 200,
+  outds=work.test_results
+)
+%mp_assert(iftrue=(&syscc=0),
+  desc=Current-user call succeeds with VARINITCHK ERROR,
+  outds=work.test_results
+)
 %mp_assertscope(COMPARE,
   desc=mv_getusergroups does not leak scope,
     ignorelist=MC0_JADP1LEN MC0_JADP2LEN MC0_JADP3LEN MC0_JADPNUM MC0_JADVLEN,
@@ -33,12 +43,10 @@ run;
 
 %mp_assert(
   iftrue=(%sysfunc(exist(work.usergroups))=1),
-  desc=Check the user groups dataset was created
+  desc=Check the user groups dataset was created,
+  outds=work.test_results
 )
-%mp_assert(
-  iftrue=(%mf_nobs(work.usergroups)>0),
-  desc=Check the user belongs to at least one group
-)
+
 /* Check the complete output model, including the absence of extra columns. */
 %mp_assertmodel(work.usergroups,base=work.usergroupsmodel,
   desc=The listing matches the documented model,
@@ -58,9 +66,19 @@ quit;
 /* a user the server does not know - the macro answers with the documented
   columns and zero rows rather than failing on the 404 body */
 %mp_assertscope(SNAPSHOT)
+options varinitchk=error;
 %mv_getusergroups(user=no_such_user_sasjs_core, outds=work.unknown)
+options &usergroups_varinitchk;
+%mp_assert(iftrue=(&syscc=0),
+  desc=Unknown-user call succeeds with VARINITCHK ERROR,
+  outds=work.test_results
+)
 %mp_assertscope(COMPARE,
   desc=mv_getusergroups does not leak scope on an unknown user,
+  outds=work.test_results
+)
+%mp_assert(iftrue=(&SYS_PROCHTTP_STATUS_CODE=404),
+  desc=Unknown-user request returns HTTP 404,
   outds=work.test_results
 )
 %mp_assertdsobs(work.unknown,

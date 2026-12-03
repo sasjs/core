@@ -85,6 +85,7 @@ run;
 /* Build an empty model first so both paths have the same columns. */
 data work.&model;
   length version 8 id $256 implicit 8 name $256 providerId $32;
+  call missing(of _all_);
   stop;
 run;
 

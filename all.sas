@@ -30895,13 +30895,33 @@ run;
 %end;
 libname &libref1 JSON fileref=&fname1;
 
-/* the documented columns are declared on both paths, so a caller reads the
-  same columns whether the user has memberships or is unknown.  The lengths
-  are at least the engine's own, which are sized to the payload */
+/* an empty memberships list - a 200 with `count: 0` and `items: []` - still
+  produces an ITEMS table, but one carrying the ordinal columns alone: no id
+  and no name.  Reading it leaves every documented variable uninitialized,
+  which stops the step, so the answer is written here instead.  The columns
+  are the same on every path, so a caller reads one shape whether the user has
+  memberships, none, or is unknown. */
+%local dsid idpos namepos empty;
+%let empty=0;
+%let dsid=%sysfunc(open(&libref1..items,i));
+%if &dsid=0 %then %let empty=1;
+%else %do;
+  %let idpos=%sysfunc(varnum(&dsid,id));
+  %let namepos=%sysfunc(varnum(&dsid,name));
+  %if &idpos=0 or &namepos=0 %then %let empty=1;
+  %let rc=%sysfunc(close(&dsid));
+%end;
+
 data &outds;
   length ordinal_root 8 ordinal_items 8 version 8
     id $256 implicit 8 name $256 providerId $32;
-  set &libref1..items;
+  %if &empty %then %do;
+    call missing(of _all_);
+    stop;
+  %end;
+  %else %do;
+    set &libref1..items;
+  %end;
 run;
 
 /* clear refs */

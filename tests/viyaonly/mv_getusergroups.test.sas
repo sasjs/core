@@ -8,7 +8,6 @@
   <h4> SAS Macros </h4>
   @li mf_getuser.sas
   @li mf_nobs.sas
-  @li mf_existvar.sas
   @li mp_assert.sas
   @li mp_assertdsobs.sas
   @li mp_assertmodel.sas
@@ -40,19 +39,19 @@ run;
   iftrue=(%mf_nobs(work.usergroups)>0),
   desc=Check the user belongs to at least one group
 )
-/* Other fields supplied by the API remain supported; check the core model
-  separately from the explicit absence of JSON engine ordinal columns. */
-%mp_assert(
-  iftrue=(%mf_existvar(work.usergroups,ordinal_root)=0 and
-    %mf_existvar(work.usergroups,ordinal_items)=0),
-  desc=The listing excludes JSON engine ordinal columns,
+/* Check the complete output model, including the absence of extra columns. */
+%mp_assertmodel(work.usergroups,base=work.usergroupsmodel,
+  desc=The listing matches the documented model,
   outds=work.test_results
 )
-data work.usergroups_core;
-  set work.usergroups(keep=version id implicit name providerId);
-run;
-%mp_assertmodel(work.usergroups_core,base=work.usergroupsmodel,
-  desc=The listing contains the documented field model,
+proc sql noprint;
+  select count(*) into :missing_group_names trimmed
+  from work.usergroups
+  where missing(name);
+quit;
+%mp_assert(
+  iftrue=(&missing_group_names=0),
+  desc=All listed groups have a name,
   outds=work.test_results
 )
 

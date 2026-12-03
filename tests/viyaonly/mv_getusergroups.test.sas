@@ -34,6 +34,27 @@
   desc=Check the dataset carries an id column
 )
 
+/* the documented model is due on every path, so a caller can rename or keep
+  these columns whatever the answer holds - a user with no memberships gets an
+  ITEMS table carrying ordinal columns alone, and a listing built from it
+  without the explicit columns leaves them uninitialized */
+%mp_assert(
+  iftrue=(%mf_existvar(work.usergroups,name)>0),
+  desc=Check the listing carries a name column
+)
+%mp_assert(
+  iftrue=(%mf_existvar(work.usergroups,providerId)>0),
+  desc=Check the listing carries a providerId column
+)
+%mp_assert(
+  iftrue=(%mf_existvar(work.usergroups,implicit)>0),
+  desc=Check the listing carries an implicit column
+)
+%mp_assert(
+  iftrue=(%mf_existvar(work.usergroups,ordinal_items)>0),
+  desc=Check the listing carries the ordinal columns
+)
+
 /* a user the server does not know - the macro answers with the documented
   columns and zero rows rather than failing on the 404 body */
 %mp_assertscope(SNAPSHOT)

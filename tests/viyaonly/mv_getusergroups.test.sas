@@ -3,7 +3,7 @@
   @brief Testing mv_getusergroups macro
   @details The populated and unknown-user paths have assertions here. The empty
     memberships branch needs an account without memberships and is not covered
-    by these integration tests. It has been exercised in a manual estate run.
+    by these integration tests.
 
   <h4> SAS Macros </h4>
   @li mf_getuser.sas

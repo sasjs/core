@@ -30819,9 +30819,8 @@ filename &fname0 clear;
   |---|---|---|---|---|
   |1|viyagroup18|0|SAS Viyagroup18|ldap|
 
-  The JSON engine's ORDINAL_ROOT and ORDINAL_ITEMS columns are excluded.
-  Other fields supplied in populated API items are retained. A user the server
-  does not know returns the columns above with zero rows.
+  The output contains only the columns above, and rows without a name are
+  excluded. A user the server does not know returns zero rows.
 
 
   @version VIYA V.03.04
@@ -30832,6 +30831,7 @@ filename &fname0 clear;
   @li mf_getplatform.sas
   @li mf_getuniquefileref.sas
   @li mf_getuniquelibref.sas
+  @li mf_getuniquename.sas
 
 **/
 
@@ -30840,7 +30840,9 @@ filename &fname0 clear;
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
   );
-%local oauth_bearer libref1 rc;
+%local oauth_bearer libref1 model hasitems;
+%let hasitems=0;
+%let model=%mf_getuniquename();
 %if &grant_type=detect %then %do;
   %if %symexist(&access_token_var) %then %let grant_type=authorization_code;
   %else %let grant_type=sas_services;
@@ -30875,67 +30877,41 @@ proc http method='GET' out=&fname1 &oauth_bearer
           "Accept"="application/json";
 run;
 /*data _null_;infile &fname1;input;putlog _infile_;run;*/
-/* a 404 answers with a document that carries no items dataset, so the output
-  is written here instead, with the documented columns and zero rows, and the
-  JSON libref is never assigned */
+/* Build an empty model first so both paths have the same columns. */
+data work.&model;
+  length version 8 id $256 implicit 8 name $256 providerId $32;
+  stop;
+run;
+
+/* A 404 carries no items dataset. */
 %if &SYS_PROCHTTP_STATUS_CODE=404 %then %do;
   %put NOTE:  User &user not found!!;
-  data &outds;
-    length version 8 id $256 implicit 8 name $256 providerId $32;
-    call missing(of _all_);
-    stop;
-  run;
-  filename &fname1 clear;
-  %return;
 %end;
 %else %do;
   %mp_abort(iftrue=(&SYS_PROCHTTP_STATUS_CODE ne 200)
     ,mac=&sysmacroname
     ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
   )
-%end;
-libname &libref1 JSON fileref=&fname1;
-
-/* an empty memberships list - a 200 with `count: 0` and `items: []` - still
-  produces an ITEMS table, but one carrying the ordinal columns alone: no id
-  and no name.  Reading it leaves every documented variable uninitialized,
-  which stops the step, so the answer is written here instead.  The same
-  documented columns are present whether the user has memberships, none,
-  or is unknown; populated API items may include additional fields. */
-%local dsid idpos namepos rootpos itempos empty dropvars;
-%let empty=0;
-%let dropvars=;
-%let dsid=%sysfunc(open(&libref1..items,i));
-%if &dsid=0 %then %let empty=1;
-%else %do;
-  %let idpos=%sysfunc(varnum(&dsid,id));
-  %let namepos=%sysfunc(varnum(&dsid,name));
-  %let rootpos=%sysfunc(varnum(&dsid,ordinal_root));
-  %let itempos=%sysfunc(varnum(&dsid,ordinal_items));
-  %if &rootpos>0 %then %let dropvars=&dropvars ordinal_root;
-  %if &itempos>0 %then %let dropvars=&dropvars ordinal_items;
-  %if &idpos=0 or &namepos=0 %then %let empty=1;
-  %let rc=%sysfunc(close(&dsid));
+  libname &libref1 JSON fileref=&fname1;
+  %let hasitems=%sysfunc(exist(&libref1..items));
 %end;
 
-data &outds;
-  length version 8 id $256 implicit 8 name $256 providerId $32;
-  %if &empty %then %do;
-    call missing(of _all_);
-    stop;
-  %end;
-  %else %do;
-    set &libref1..items
-      %if %length(%superq(dropvars)) %then %do;
-        (drop=&dropvars)
-      %end;
-    ;
-  %end;
+data &outds(keep=version id implicit name providerId);
+  set work.&model
+    %if &hasitems %then %do;
+      &libref1..items
+    %end;
+  ;
+  if not missing(name);
 run;
 
-/* clear refs */
+proc datasets lib=work nolist;
+  delete &model;
+quit;
 filename &fname1 clear;
-libname &libref1 clear;
+%if &SYS_PROCHTTP_STATUS_CODE=200 %then %do;
+  libname &libref1 clear;
+%end;
 
 %mend mv_getusergroups;
 /**

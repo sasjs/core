@@ -30828,6 +30828,7 @@ filename &fname0 clear;
 
   <h4> SAS Macros </h4>
   @li mp_abort.sas
+  @li mf_existvar.sas
   @li mf_getplatform.sas
   @li mf_getuniquefileref.sas
   @li mf_getuniquelibref.sas
@@ -30880,6 +30881,7 @@ run;
 /* Build an empty model first so both paths have the same columns. */
 data work.&model;
   length version 8 id $256 implicit 8 name $256 providerId $32;
+  call missing(of _all_);
   stop;
 run;
 
@@ -30893,7 +30895,9 @@ run;
     ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
   )
   libname &libref1 JSON fileref=&fname1;
-  %let hasitems=%sysfunc(exist(&libref1..items));
+  %if %sysfunc(exist(&libref1..items)) %then %do;
+    %let hasitems=%mf_existvar(&libref1..items,name);
+  %end;
 %end;
 
 data &outds(keep=version id implicit name providerId);

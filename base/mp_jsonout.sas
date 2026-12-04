@@ -91,6 +91,12 @@
   run;
 %end;
 %else %if (&action=ARR or &action=OBJ) %then %do;
+  /* Validate before creating any temporary files or datasets. */
+  %if %sysfunc(exist(&ds)) ne 1 and %sysfunc(exist(&ds,VIEW)) ne 1
+  %then %do;
+    %put &sysmacroname:  &ds NOT FOUND!!!;
+    %return;
+  %end;
   /* force variable names to always be uppercase in the JSON */
   options validvarname=upcase;
   /* To avoid issues with _webout on EBI - such as encoding diffs and truncation
@@ -185,13 +191,6 @@
   %end;
   %else %if &engine=DATASTEP %then %do;
     %datastep:
-    %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1
-    %then %do;
-      %put &sysmacroname:  &ds NOT FOUND!!!;
-      filename _sjs1 clear;
-      %return;
-    %end;
-
     %if &fmt=Y %then %do;
       /**
         * Extract format definitions
@@ -319,7 +318,7 @@
       format _numeric_ bart.;
     %do i=1 %to &numcols;
       %if &&typelong&i=char or &fmt=Y %then %do;
-        /* A bounded fast path for values not needing any escaping. */
+        /* Reserve two bytes for the JSON quotes, even for plain text. */
         if lengthn(&&name&i)+2 > &&fmtlen&i then do;
           putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
           call symputx('jsonoverflow',1,'l');
@@ -352,6 +351,10 @@
 
     %if &jsonoverflow %then %do;
       filename _sjs1 clear;
+      /* PROC DATASETS can delete WORK members in syntax-check mode. */
+      proc datasets lib=work nolist nowarn;
+        delete &colinfo &tempds;
+      quit;
       %let syscc=%sysfunc(max(&syscc,1012));
       %return;
     %end;

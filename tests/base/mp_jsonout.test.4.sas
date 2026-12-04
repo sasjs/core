@@ -11,8 +11,8 @@
 
 filename webref temp;
 data work.demo;
-  length x $5460;
-  x=repeat('16'x,5459);
+  length x $5461;
+  x=' '!!repeat('16'x,5459);
 run;
 %mp_assertscope(SNAPSHOT)
 %mp_jsonout(OPEN,jref=webref)

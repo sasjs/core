@@ -9,8 +9,8 @@
 **/
 
 data work.overflow;
-  length x $5461;
-  x=repeat('16'x,5460);
+  length x $5466;
+  x='      '!!repeat('16'x,5459);
 run;
 data work.good;
   x='before';

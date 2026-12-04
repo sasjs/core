@@ -1377,7 +1377,7 @@ or %index(&pgm,/tests/testteardown)
       %let syscc = %sysfunc(max(&syscc,&rc));
     %end;
     %else %do;
-      %let result = %sysfunc(
+      %let result = %qsysfunc(
                       getvar&vartype(
                         &dsid
                         ,%sysfunc(varnum(&dsid,&variable))
@@ -1386,7 +1386,7 @@ or %index(&pgm,/tests/testteardown)
     %end;
     %let rc = %sysfunc(close(&dsid));
 
-    %trim(&result)
+    %superq(result)
 
   %end;
   %else %do;

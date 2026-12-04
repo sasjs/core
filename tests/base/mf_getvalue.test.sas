@@ -141,3 +141,24 @@ run;
 )
 %let syscc=0;
 %symdel j / nowarn;
+
+/* - Test 10 -
+  Get character value from default observation.
+  Value contains valid SAS macro code.
+  Ensure the value is returned verbatim and _not_ evaluated first.
+*/
+data work.test_data2;
+  val1 = '%sysfunc(datetime(),E8601dt19.)';
+run;
+
+%let test_value=%mf_getvalue(work.test_data2,val1);
+%mp_assert(
+  iftrue=("&test_value" eq "%nrstr(%sysfunc(datetime(),E8601dt19.))"),
+  desc=%sysfunc(
+    compbl(
+      Test fetching value containing macro syntax from
+      the default input row without first evaluating it.
+    )
+  ),
+  outds=work.test_results
+)

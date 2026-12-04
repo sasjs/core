@@ -19,7 +19,10 @@
 
   The DATASTEP engine is used to handle special SAS missing numerics, and
   can also convert entire datasets to formatted values.  Output JSON is always
-  in UTF-8.
+  in UTF-8.  With ENGINE=DATASTEP, a character value that requires more than
+  32767 bytes after JSON escaping fails and sets SYSCC to 1012; the table is
+  not appended.  SAS batch syntax-check mode may prevent CLOSE from completing
+  after failure, so callers must handle failure explicitly.
 
   Usage:
 
@@ -76,8 +79,8 @@
   ,showmeta=N
   ,maxobs=MAX
 )/*/STORE SOURCE*/;
-%local tempds colinfo fmtds i numcols numobs stmt_obs lastobs optval
-  tmpds1 tmpds2 tmpds3 tmpds4;
+%local tempds colinfo fmtds i j hex jsonoverflow numcols numobs stmt_obs
+  lastobs optval tmpds1 tmpds2 tmpds3 tmpds4;
 %let numcols=0;
 %if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;);
 
@@ -96,15 +99,7 @@
   data _null_; file _sjs1 encoding='utf-8';
     put ", ""%lowcase(%sysfunc(coalescec(&dslabel,&ds)))"":";
   run;
-  /* now write to _webout 1 char at a time */
-  data _null_;
-    infile _sjs1 lrecl=1 recfm=n;
-    file &jref mod lrecl=1 recfm=n;
-    input sourcechar $char1. @@;
-    format sourcechar hex2.;
-    put sourcechar char1. @@;
-  run;
-  filename _sjs1 clear;
+  /* Keep the header staged until the table is ready to append. */
 
   /* grab col defs */
   proc contents noprint data=&ds
@@ -146,7 +141,7 @@
     call symputx(cats('label',_n_),coalescec(label,name),'l');
     /* overwritten when fmt=Y and a custom format exists in catalog */
     if typelong='num' then call symputx(cats('fmtlen',_n_),200,'l');
-    else call symputx(cats('fmtlen',_n_),min(32767,ceil((length+10)*1.5)),'l');
+    else call symputx(cats('fmtlen',_n_),min(32767,length*6+2),'l');
   run;
 
   %let tempds=%substr(_%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32);
@@ -170,6 +165,14 @@
         %if &action=ARR %then nokeys ;
         ;export &tempds / nosastags fmtnumeric;
     run;
+    /* Append the header only after the table is fully prepared. */
+    data _null_;
+      infile _sjs1 lrecl=1 recfm=n;
+      file &jref mod lrecl=1 recfm=n;
+      input sourcechar $char1. @@;
+      put sourcechar char1. @@;
+    run;
+    filename _sjs1 clear;
     /* send back to webout */
     data _null_;
       infile _sjs2 lrecl=1 recfm=n;
@@ -185,6 +188,7 @@
     %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1
     %then %do;
       %put &sysmacroname:  &ds NOT FOUND!!!;
+      filename _sjs1 clear;
       %return;
     %end;
 
@@ -239,7 +243,7 @@
         call symputx(
           cats('fmtlen',_n_),
           /* vars need extra padding due to JSON escaping of special chars */
-          min(32767,ceil((max(length,maxw)+10)*1.5))
+          min(32767,max(length,maxw)*6+2)
           ,'l'
         );
       run;
@@ -296,6 +300,7 @@
     %end;
       other = [best.];
 
+    %let jsonoverflow=0;
     data &tempds;
       attrib _all_ label='';
       %do i=1 %to &numcols;
@@ -314,28 +319,42 @@
       format _numeric_ bart.;
     %do i=1 %to &numcols;
       %if &&typelong&i=char or &fmt=Y %then %do;
-        if findc(&&name&i,'"\'!!'0A0D09000E0F010210111A'x) then do;
-          &&name&i='"'!!trim(
-            prxchange('s/"/\\"/',-1,        /* double quote */
-            prxchange('s/\x0A/\n/',-1,      /* new line */
-            prxchange('s/\x0D/\r/',-1,      /* carriage return */
-            prxchange('s/\x09/\\t/',-1,     /* tab */
-            prxchange('s/\x00/\\u0000/',-1, /* NUL */
-            prxchange('s/\x0E/\\u000E/',-1, /* SS  */
-            prxchange('s/\x0F/\\u000F/',-1, /* SF  */
-            prxchange('s/\x01/\\u0001/',-1, /* SOH */
-            prxchange('s/\x02/\\u0002/',-1, /* STX */
-            prxchange('s/\x10/\\u0010/',-1, /* DLE */
-            prxchange('s/\x11/\\u0011/',-1, /* DC1 */
-            prxchange('s/\x1A/\\u001A/',-1, /* SUB */
-            prxchange('s/\\/\\\\/',-1,&&name&i)
-          )))))))))))))!!'"';
+        /* A bounded fast path for values not needing any escaping. */
+        if lengthn(&&name&i)+2 > &&fmtlen&i then do;
+          putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
+          call symputx('jsonoverflow',1,'l');
+          stop;
+        end;
+        if prxmatch('/[\x00-\x1F"\\]/',&&name&i) then do;
+          /* The encoded string must fit before writing any substitutions. */
+          if lengthn(&&name&i)
+            +2+5*countc(&&name&i,
+              '000102030405060708090A0B0C0D0E0F'x!!
+              '101112131415161718191A1B1C1D1E1F'x)
+            +countc(&&name&i,'"\') > &&fmtlen&i then do;
+            putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
+            call symputx('jsonoverflow',1,'l');
+            stop;
+          end;
+          &&name&i=prxchange('s/\\/\\\\/',-1,&&name&i);
+          &&name&i=prxchange('s/"/\\"/',-1,&&name&i);
+          %do j=0 %to 31;
+            %let hex=%sysfunc(putn(&j,hex2.));
+            &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+          %end;
+          &&name&i='"'!!trim(&&name&i)!!'"';
         end;
         /* trim (not cats) so leading blanks are retained */
         else &&name&i='"'!!trim(&&name&i)!!'"';
       %end;
     %end;
     run;
+
+    %if &jsonoverflow %then %do;
+      filename _sjs1 clear;
+      %let syscc=%sysfunc(max(&syscc,1012));
+      %return;
+    %end;
 
     filename _sjs3 temp lrecl=131068 ;
     data _null_;
@@ -356,6 +375,14 @@
       file _sjs3 mod encoding='utf-8';
       put ']';
     run;
+    /* Send the header and table only after the full table is ready. */
+    data _null_;
+      infile _sjs1 lrecl=1 recfm=n;
+      file &jref mod lrecl=1 recfm=n;
+      input sourcechar $char1. @@;
+      put sourcechar char1. @@;
+    run;
+    filename _sjs1 clear;
     data _null_;
       infile _sjs3 lrecl=1 recfm=n;
       file &jref mod lrecl=1 recfm=n;

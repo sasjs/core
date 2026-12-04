@@ -1,6 +1,6 @@
 /**
   @file
-  @brief Verify overflow failure preserves the JSON stream and cleans up
+  @brief Verify overflow failure and cleanup
 
   <h4> SAS Macros </h4>
   @li mp_jsonout.sas
@@ -50,17 +50,21 @@ quit;
   desc=Overflow does not leave temporary work tables,
   outds=work.test_results
 )
-%mp_jsonout(CLOSE,jref=overref)
-libname overjson JSON fileref=overref;
+/* The header was already written; overflow leaves incomplete JSON. */
+data _null_;
+  infile overref lrecl=32767 truncover end=eof;
+  input;
+  retain good_seen overflow_seen 0;
+  if index(_infile_,'"good"') then good_seen=1;
+  if index(_infile_,'"overflow"') then overflow_seen=1;
+  if eof then do;
+    call symputx('good_seen',good_seen,'g');
+    call symputx('overflow_seen',overflow_seen,'g');
+  end;
+run;
 %mp_assert(
-  iftrue=(%sysfunc(libref(overjson))=0),
-  desc=JSON stream remains valid after overflow,
-  outds=work.test_results
-)
-%mp_assert(
-  iftrue=(%sysfunc(exist(overjson.good))=1 and
-    %sysfunc(exist(overjson.overflow))=0),
-  desc=Earlier object remains and failed object is absent,
+  iftrue=(&good_seen=1 and &overflow_seen=1),
+  desc=Prior output and attempted table header remain on failure,
   outds=work.test_results
 )
 options &old_syntaxcheck obs=&old_obs;

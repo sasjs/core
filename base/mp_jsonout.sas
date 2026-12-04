@@ -20,9 +20,8 @@
   The DATASTEP engine is used to handle special SAS missing numerics, and
   can also convert entire datasets to formatted values.  Output JSON is always
   in UTF-8.  With ENGINE=DATASTEP, a character value that requires more than
-  32767 bytes after JSON escaping fails and sets SYSCC to 1012; the table is
-  not appended.  SAS batch syntax-check mode may prevent CLOSE from completing
-  after failure, so callers must handle failure explicitly.
+  32767 bytes after JSON escaping fails and sets SYSCC to 1012. The output may
+  contain incomplete JSON; callers must handle failure explicitly.
 
   Usage:
 
@@ -105,7 +104,15 @@
   data _null_; file _sjs1 encoding='utf-8';
     put ", ""%lowcase(%sysfunc(coalescec(&dslabel,&ds)))"":";
   run;
-  /* Keep the header staged until the table is ready to append. */
+  /* now write to _webout 1 char at a time */
+  data _null_;
+    infile _sjs1 lrecl=1 recfm=n;
+    file &jref mod lrecl=1 recfm=n;
+    input sourcechar $char1. @@;
+    format sourcechar hex2.;
+    put sourcechar char1. @@;
+  run;
+  filename _sjs1 clear;
 
   /* grab col defs */
   proc contents noprint data=&ds
@@ -171,14 +178,6 @@
         %if &action=ARR %then nokeys ;
         ;export &tempds / nosastags fmtnumeric;
     run;
-    /* Append the header only after the table is fully prepared. */
-    data _null_;
-      infile _sjs1 lrecl=1 recfm=n;
-      file &jref mod lrecl=1 recfm=n;
-      input sourcechar $char1. @@;
-      put sourcechar char1. @@;
-    run;
-    filename _sjs1 clear;
     /* send back to webout */
     data _null_;
       infile _sjs2 lrecl=1 recfm=n;
@@ -350,7 +349,6 @@
     run;
 
     %if &jsonoverflow %then %do;
-      filename _sjs1 clear;
       /* PROC DATASETS can delete WORK members in syntax-check mode. */
       proc datasets lib=work nolist nowarn;
         delete &colinfo &tempds;
@@ -378,14 +376,6 @@
       file _sjs3 mod encoding='utf-8';
       put ']';
     run;
-    /* Send the header and table only after the full table is ready. */
-    data _null_;
-      infile _sjs1 lrecl=1 recfm=n;
-      file &jref mod lrecl=1 recfm=n;
-      input sourcechar $char1. @@;
-      put sourcechar char1. @@;
-    run;
-    filename _sjs1 clear;
     data _null_;
       infile _sjs3 lrecl=1 recfm=n;
       file &jref mod lrecl=1 recfm=n;

@@ -36,7 +36,7 @@ An unmutated baseline runs first and must pass, otherwise the run stops: a suite
 
 ## Which tests run
 
-A definition names one test, but the macro is usually exercised by more than that test. The runner reads the compiled test programs under `sasjsbuild/tests/` and finds the ones that contain the macro's own definition (`%macro <name>(`), which is the list of tests that actually execute that macro, directly or through any number of intermediate macros. The anchor is the definition, not the text a mutation changes: a line such as `dlm=%str( )` appears in dozens of unrelated macros, so matching on it would claim coverage that does not exist.
+A definition names one test, but the macro is usually exercised by more than that test. The runner reads the compiled test programs under `sasjsbuild/tests/` and finds the ones that contain the macro's own definition (`%macro <name>(`), which is the list of tests that actually execute that macro, directly or through any number of intermediate macros. The anchor is the definition, not the text a mutation changes: a line such as `dlm=%str( )` also appears in unrelated macros, so matching on it would claim coverage that does not exist.
 
 The definition's named test must be in that list, otherwise the run stops: a definition pointing at a test that does not run the macro would read as a clean survivor without measuring anything.
 
@@ -86,20 +86,13 @@ node mutation/run.mjs --all-covering --only <id>       # every test that runs th
 - Keep credentials in `.env.<target>` (git ignored) or in environment variables. Never put them in a definition or a report.
 - `--keep` retains the temporary project, which is a copy of the working tree and therefore includes `.env.<target>` and the token it holds. Delete the kept directory as soon as you are done inspecting it.
 
-## Measurements
+## What a run costs
 
-From a run of the eight `mf_getvarlist` definitions against `sas.4gl.io`:
+Every definition is compiled, built, deployed and tested on its own, and the compile builds the whole library each time, so a run grows with the number of definitions and with the size of the target.
 
-| Figure | Value |
-|---|---|
-| Wall time per definition | 27-33 seconds, including compile, build, deploy and the test |
-| Whole default run | about four and a half minutes for eight definitions plus the baseline |
-| Audit run with `--all-covering` | 117 seconds for one equivalent survivor across its 28 covering tests |
-| Tests that execute `mf_getvarlist` | 28 distinct tests behind 35 compiled programs; 12 macros depend on it directly |
-| Equivalent mutants | one of the eight, recorded as an expected survivor with a note |
-| Review effort | five review rounds, nine findings, all of them in the runner rather than in the macros |
+`--all-covering` adds one test execution for every test that runs the macro, so its cost grows with how widely the macro is used.
 
-The first two figures are per definition and scale with the number of macros in the target, since the compile builds the whole library each time. The `--all-covering` figure is per covering test, so it grows with how widely the macro is used: `mf_getvarlist` is deliberately one of the more widely used base macros.
+The runner prints the time taken and the number of covering tests for each definition, and `--report` records both, so the figures for a given run come from that run.
 
 ## What the tests here cover
 

@@ -326,8 +326,8 @@ function main() {
     // which tests actually execute the macro, read from the compiled programs
     // rather than guessed from imports or names.  The anchor is the macro's own
     // definition, not the text a mutation changes: a line such as dlm=%str( )
-    // appears in dozens of unrelated macros, so matching on it would claim
-    // coverage that does not exist.
+    // also appears in unrelated macros, so matching on it would claim coverage
+    // that does not exist.
     const programs = loadTestPrograms(workDir)
     const covering = new Map()
     for (const entry of selected) {

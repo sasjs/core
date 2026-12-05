@@ -144,5 +144,131 @@
     "find": "%local ds dsid key valc valn type rc;",
     "replace": "%local dsid key valc valn type rc;",
     "note": "Equivalent mutant: ds is declared but never assigned or read, so removing the declaration cannot change behaviour."
+  },
+  {
+    "id": "getattrn-unopenable-value",
+    "macro": "mf_getattrn",
+    "test": "mf_getattrn",
+    "expected": "killed",
+    "description": "A dataset that cannot be opened returns 0 instead of -1",
+    "find": "    -1",
+    "replace": "    0"
+  },
+  {
+    "id": "getattrn-attr-ignored",
+    "macro": "mf_getattrn",
+    "test": "mf_getattrn",
+    "expected": "killed",
+    "description": "The attr parameter is ignored and NLOBS is always returned",
+    "find": "attrn(&dsid,&attr)",
+    "replace": "attrn(&dsid,NLOBS)"
+  },
+  {
+    "id": "getattrn-handle-leak",
+    "macro": "mf_getattrn",
+    "test": "mf_getattrn",
+    "expected": "killed",
+    "description": "The dataset is left open after the read",
+    "find": "%let rc=%sysfunc(close(&dsid));",
+    "replace": "%let rc=0;"
+  },
+  {
+    "id": "getattrn-scope-leak",
+    "macro": "mf_getattrn",
+    "test": "mf_getattrn",
+    "expected": "killed",
+    "description": "rc is no longer local, so a caller variable of that name is overwritten",
+    "find": "%local dsid rc;",
+    "replace": "%local dsid;"
+  },
+  {
+    "id": "existvar-position-lost",
+    "macro": "mf_existvar",
+    "test": "mf_existvar",
+    "expected": "killed",
+    "description": "A variable that exists returns 1 instead of its position",
+    "find": "%sysfunc(varnum(&dsid,&var))",
+    "replace": "%eval(%sysfunc(varnum(&dsid,&var))>0)"
+  },
+  {
+    "id": "existvar-unopenable-value",
+    "macro": "mf_existvar",
+    "test": "mf_existvar",
+    "expected": "killed",
+    "description": "A dataset that cannot be opened returns 1 instead of 0",
+    "find": "%put %sysfunc(sysmsg());\n    0",
+    "replace": "%put %sysfunc(sysmsg());\n    1"
+  },
+  {
+    "id": "existvar-handle-leak",
+    "macro": "mf_existvar",
+    "test": "mf_existvar",
+    "expected": "killed",
+    "description": "The dataset is left open after a variable lookup",
+    "find": "%sysfunc(varnum(&dsid,&var))\n    %let rc=%sysfunc(close(&dsid));",
+    "replace": "%sysfunc(varnum(&dsid,&var))\n    %let rc=0;"
+  },
+  {
+    "id": "existvar-handle-leak-novar",
+    "macro": "mf_existvar",
+    "test": "mf_existvar",
+    "expected": "killed",
+    "description": "The dataset is left open when no variable name is given",
+    "find": "0\n    %let rc=%sysfunc(close(&dsid));",
+    "replace": "0\n    %let rc=0;"
+  },
+  {
+    "id": "existvar-scope-leak",
+    "macro": "mf_existvar",
+    "test": "mf_existvar",
+    "expected": "killed",
+    "description": "rc is no longer local, so a caller variable of that name is overwritten",
+    "find": "%local dsid rc;",
+    "replace": "%local dsid;"
+  },
+  {
+    "id": "getvarcount-all-returns-zero",
+    "macro": "mf_getvarcount",
+    "test": "mf_getvarcount",
+    "expected": "killed",
+    "description": "typefilter=A returns zero instead of the variable count",
+    "find": "%if &typefilter=A %then %let outcnt=&nvars;",
+    "replace": "%if &typefilter=A %then %let outcnt=0;"
+  },
+  {
+    "id": "getvarcount-filter-inverted",
+    "macro": "mf_getvarcount",
+    "test": "mf_getvarcount",
+    "expected": "killed",
+    "description": "A type filter counts the variables of the other type",
+    "find": "=&typefilter %then %do;",
+    "replace": " ne &typefilter %then %do;"
+  },
+  {
+    "id": "getvarcount-filter-case",
+    "macro": "mf_getvarcount",
+    "test": "mf_getvarcount",
+    "expected": "killed",
+    "description": "The type filter is no longer case insensitive",
+    "find": "%let typefilter=%upcase(&typefilter);",
+    "replace": "%let typefilter=&typefilter;"
+  },
+  {
+    "id": "getvarcount-handle-leak",
+    "macro": "mf_getvarcount",
+    "test": "mf_getvarcount",
+    "expected": "killed",
+    "description": "The dataset is left open after the count",
+    "find": "%end;\n    %let rc=%sysfunc(close(&dsid));",
+    "replace": "%end;\n    %let rc=0;"
+  },
+  {
+    "id": "getvarcount-scope-leak",
+    "macro": "mf_getvarcount",
+    "test": "mf_getvarcount",
+    "expected": "killed",
+    "description": "The loop counter is no longer local, so a caller variable of that name is overwritten",
+    "find": "%local dsid nvars rc outcnt x;",
+    "replace": "%local dsid nvars rc outcnt;"
   }
 ]

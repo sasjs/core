@@ -17,6 +17,15 @@ data work.attrn_test;
   end;
 run;
 
+data work.attrn_handles;
+  x=1;
+run;
+
+/* caller variables that share a name with the macro's locals must survive the
+  call - a local that loses its declaration overwrites them instead */
+%let dsid=keep me;
+%let rc=keep me;
+
 %mp_assertscope(SNAPSHOT)
 %put scope check:%mf_getattrn(work.attrn_test,NLOBS);
 %mp_assertscope(COMPARE,
@@ -39,5 +48,15 @@ run;
 %mp_assert(
   iftrue=(%mf_getattrn(work.no_such_dataset,NLOBS)=-1),
   desc=Checking a dataset that cannot be opened returns -1,
+  outds=work.test_results
+)
+
+/* a dataset that is still open cannot be renamed, so a rename that succeeds
+  shows the macro released the dataset it read */
+%put handle check:%mf_getattrn(work.attrn_handles,NLOBS);
+
+%mp_assert(
+  iftrue=(%sysfunc(rename(work.attrn_handles,attrn_released,data))=0),
+  desc=Checking that the dataset is released after the read,
   outds=work.test_results
 )

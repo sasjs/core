@@ -11675,7 +11675,13 @@ options
 
   The DATASTEP engine is used to handle special SAS missing numerics, and
   can also convert entire datasets to formatted values.  Output JSON is always
-  in UTF-8.
+  in UTF-8.  With ENGINE=DATASTEP, the intermediate character buffer is sized
+  from the input column length and is capped at 32767 bytes.  JSON quotes,
+  backslashes and control characters expand when escaped.  A value whose
+  serialized form exceeds its buffer may be truncated, producing invalid JSON.
+  Increasing the input column length can provide more buffer space, up to the
+  SAS limit.  Even with the maximum buffer, the serialized value including its
+  two surrounding quotes cannot exceed 32767 bytes.
 
   Usage:
 
@@ -11732,8 +11738,8 @@ options
   ,showmeta=N
   ,maxobs=MAX
 )/*/STORE SOURCE*/;
-%local tempds colinfo fmtds i numcols numobs stmt_obs lastobs optval
-  tmpds1 tmpds2 tmpds3 tmpds4;
+%local tempds colinfo fmtds i j hex numcols numobs stmt_obs
+  lastobs optval tmpds1 tmpds2 tmpds3 tmpds4;
 %let numcols=0;
 %if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;);
 
@@ -11744,6 +11750,12 @@ options
   run;
 %end;
 %else %if (&action=ARR or &action=OBJ) %then %do;
+  /* Validate before creating any temporary files or datasets. */
+  %if %sysfunc(exist(&ds)) ne 1 and %sysfunc(exist(&ds,VIEW)) ne 1
+  %then %do;
+    %put &sysmacroname:  &ds NOT FOUND!!!;
+    %return;
+  %end;
   /* force variable names to always be uppercase in the JSON */
   options validvarname=upcase;
   /* To avoid issues with _webout on EBI - such as encoding diffs and truncation
@@ -11838,12 +11850,6 @@ options
   %end;
   %else %if &engine=DATASTEP %then %do;
     %datastep:
-    %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1
-    %then %do;
-      %put &sysmacroname:  &ds NOT FOUND!!!;
-      %return;
-    %end;
-
     %if &fmt=Y %then %do;
       /**
         * Extract format definitions
@@ -11970,22 +11976,37 @@ options
       format _numeric_ bart.;
     %do i=1 %to &numcols;
       %if &&typelong&i=char or &fmt=Y %then %do;
-        if findc(&&name&i,'"\'!!'0A0D09000E0F010210111A'x) then do;
-          &&name&i='"'!!trim(
-            prxchange('s/"/\\"/',-1,        /* double quote */
-            prxchange('s/\x0A/\n/',-1,      /* new line */
-            prxchange('s/\x0D/\r/',-1,      /* carriage return */
-            prxchange('s/\x09/\\t/',-1,     /* tab */
-            prxchange('s/\x00/\\u0000/',-1, /* NUL */
-            prxchange('s/\x0E/\\u000E/',-1, /* SS  */
-            prxchange('s/\x0F/\\u000F/',-1, /* SF  */
-            prxchange('s/\x01/\\u0001/',-1, /* SOH */
-            prxchange('s/\x02/\\u0002/',-1, /* STX */
-            prxchange('s/\x10/\\u0010/',-1, /* DLE */
-            prxchange('s/\x11/\\u0011/',-1, /* DC1 */
-            prxchange('s/\x1A/\\u001A/',-1, /* SUB */
-            prxchange('s/\\/\\\\/',-1,&&name&i)
-          )))))))))))))!!'"';
+        if findc(&&name&i,'"\'!!
+          '000102030405060708090A0B0C0D0E0F'x!!
+          '101112131415161718191A1B1C1D1E1F'x) then do;
+          /* Escape literal backslashes before adding any JSON escapes. */
+          if findc(&&name&i,'\') then
+            &&name&i=prxchange('s/\\/\\\\/',-1,&&name&i);
+          if findc(&&name&i,'"') then
+            &&name&i=prxchange('s/"/\\"/',-1,&&name&i);
+          %do j=1 %to 3;
+            %let hex=%scan(0A 0D 09,&j,%str( ));
+            if findc(&&name&i,"&hex"x) then
+              &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+          %end;
+          /* Previously handled controls and upload-related controls. */
+          if findc(&&name&i,'000E0F010210111A1618'x) then do;
+            %do j=1 %to 10;
+              %let hex=%scan(00 0E 0F 01 02 10 11 1A 16 18,&j,%str( ));
+              if findc(&&name&i,"&hex"x) then
+                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+            %end;
+          end;
+          /* Remaining JSON control characters. */
+          if findc(&&name&i,'0304050607080B0C1213141517191B1C1D1E1F'x) then do;
+            %do j=1 %to 19;
+              %let hex=%scan(03 04 05 06 07 08 0B 0C 12 13
+                14 15 17 19 1B 1C 1D 1E 1F,&j,%str( ));
+              if findc(&&name&i,"&hex"x) then
+                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+            %end;
+          end;
+          &&name&i='"'!!trim(&&name&i)!!'"';
         end;
         /* trim (not cats) so leading blanks are retained */
         else &&name&i='"'!!trim(&&name&i)!!'"';
@@ -19041,8 +19062,8 @@ data _null_;
   put '  ,showmeta=N ';
   put '  ,maxobs=MAX ';
   put ')/*/STORE SOURCE*/; ';
-  put '%local tempds colinfo fmtds i numcols numobs stmt_obs lastobs optval ';
-  put '  tmpds1 tmpds2 tmpds3 tmpds4; ';
+  put '%local tempds colinfo fmtds i j hex numcols numobs stmt_obs ';
+  put '  lastobs optval tmpds1 tmpds2 tmpds3 tmpds4; ';
   put '%let numcols=0; ';
   put '%if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;); ';
   put ' ';
@@ -19053,6 +19074,12 @@ data _null_;
   put '  run; ';
   put '%end; ';
   put '%else %if (&action=ARR or &action=OBJ) %then %do; ';
+  put '  /* Validate before creating any temporary files or datasets. */ ';
+  put '  %if %sysfunc(exist(&ds)) ne 1 and %sysfunc(exist(&ds,VIEW)) ne 1 ';
+  put '  %then %do; ';
+  put '    %put &sysmacroname:  &ds NOT FOUND!!!; ';
+  put '    %return; ';
+  put '  %end; ';
   put '  /* force variable names to always be uppercase in the JSON */ ';
   put '  options validvarname=upcase; ';
   put '  /* To avoid issues with _webout on EBI - such as encoding diffs and truncation ';
@@ -19147,12 +19174,6 @@ data _null_;
   put '  %end; ';
   put '  %else %if &engine=DATASTEP %then %do; ';
   put '    %datastep: ';
-  put '    %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1 ';
-  put '    %then %do; ';
-  put '      %put &sysmacroname:  &ds NOT FOUND!!!; ';
-  put '      %return; ';
-  put '    %end; ';
-  put ' ';
   put '    %if &fmt=Y %then %do; ';
   put '      /** ';
   put '        * Extract format definitions ';
@@ -19279,22 +19300,37 @@ data _null_;
   put '      format _numeric_ bart.; ';
   put '    %do i=1 %to &numcols; ';
   put '      %if &&typelong&i=char or &fmt=Y %then %do; ';
-  put '        if findc(&&name&i,''"\''!!''0A0D09000E0F010210111A''x) then do; ';
-  put '          &&name&i=''"''!!trim( ';
-  put '            prxchange(''s/"/\\"/'',-1,        /* double quote */ ';
-  put '            prxchange(''s/\x0A/\n/'',-1,      /* new line */ ';
-  put '            prxchange(''s/\x0D/\r/'',-1,      /* carriage return */ ';
-  put '            prxchange(''s/\x09/\\t/'',-1,     /* tab */ ';
-  put '            prxchange(''s/\x00/\\u0000/'',-1, /* NUL */ ';
-  put '            prxchange(''s/\x0E/\\u000E/'',-1, /* SS  */ ';
-  put '            prxchange(''s/\x0F/\\u000F/'',-1, /* SF  */ ';
-  put '            prxchange(''s/\x01/\\u0001/'',-1, /* SOH */ ';
-  put '            prxchange(''s/\x02/\\u0002/'',-1, /* STX */ ';
-  put '            prxchange(''s/\x10/\\u0010/'',-1, /* DLE */ ';
-  put '            prxchange(''s/\x11/\\u0011/'',-1, /* DC1 */ ';
-  put '            prxchange(''s/\x1A/\\u001A/'',-1, /* SUB */ ';
-  put '            prxchange(''s/\\/\\\\/'',-1,&&name&i) ';
-  put '          )))))))))))))!!''"''; ';
+  put '        if findc(&&name&i,''"\''!! ';
+  put '          ''000102030405060708090A0B0C0D0E0F''x!! ';
+  put '          ''101112131415161718191A1B1C1D1E1F''x) then do; ';
+  put '          /* Escape literal backslashes before adding any JSON escapes. */ ';
+  put '          if findc(&&name&i,''\'') then ';
+  put '            &&name&i=prxchange(''s/\\/\\\\/'',-1,&&name&i); ';
+  put '          if findc(&&name&i,''"'') then ';
+  put '            &&name&i=prxchange(''s/"/\\"/'',-1,&&name&i); ';
+  put '          %do j=1 %to 3; ';
+  put '            %let hex=%scan(0A 0D 09,&j,%str( )); ';
+  put '            if findc(&&name&i,"&hex"x) then ';
+  put '              &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '          %end; ';
+  put '          /* Previously handled controls and upload-related controls. */ ';
+  put '          if findc(&&name&i,''000E0F010210111A1618''x) then do; ';
+  put '            %do j=1 %to 10; ';
+  put '              %let hex=%scan(00 0E 0F 01 02 10 11 1A 16 18,&j,%str( )); ';
+  put '              if findc(&&name&i,"&hex"x) then ';
+  put '                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '            %end; ';
+  put '          end; ';
+  put '          /* Remaining JSON control characters. */ ';
+  put '          if findc(&&name&i,''0304050607080B0C1213141517191B1C1D1E1F''x) then do; ';
+  put '            %do j=1 %to 19; ';
+  put '              %let hex=%scan(03 04 05 06 07 08 0B 0C 12 13 ';
+  put '                14 15 17 19 1B 1C 1D 1E 1F,&j,%str( )); ';
+  put '              if findc(&&name&i,"&hex"x) then ';
+  put '                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '            %end; ';
+  put '          end; ';
+  put '          &&name&i=''"''!!trim(&&name&i)!!''"''; ';
   put '        end; ';
   put '        /* trim (not cats) so leading blanks are retained */ ';
   put '        else &&name&i=''"''!!trim(&&name&i)!!''"''; ';
@@ -24191,8 +24227,8 @@ data _null_;
   put '  ,showmeta=N ';
   put '  ,maxobs=MAX ';
   put ')/*/STORE SOURCE*/; ';
-  put '%local tempds colinfo fmtds i numcols numobs stmt_obs lastobs optval ';
-  put '  tmpds1 tmpds2 tmpds3 tmpds4; ';
+  put '%local tempds colinfo fmtds i j hex numcols numobs stmt_obs ';
+  put '  lastobs optval tmpds1 tmpds2 tmpds3 tmpds4; ';
   put '%let numcols=0; ';
   put '%if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;); ';
   put ' ';
@@ -24203,6 +24239,12 @@ data _null_;
   put '  run; ';
   put '%end; ';
   put '%else %if (&action=ARR or &action=OBJ) %then %do; ';
+  put '  /* Validate before creating any temporary files or datasets. */ ';
+  put '  %if %sysfunc(exist(&ds)) ne 1 and %sysfunc(exist(&ds,VIEW)) ne 1 ';
+  put '  %then %do; ';
+  put '    %put &sysmacroname:  &ds NOT FOUND!!!; ';
+  put '    %return; ';
+  put '  %end; ';
   put '  /* force variable names to always be uppercase in the JSON */ ';
   put '  options validvarname=upcase; ';
   put '  /* To avoid issues with _webout on EBI - such as encoding diffs and truncation ';
@@ -24297,12 +24339,6 @@ data _null_;
   put '  %end; ';
   put '  %else %if &engine=DATASTEP %then %do; ';
   put '    %datastep: ';
-  put '    %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1 ';
-  put '    %then %do; ';
-  put '      %put &sysmacroname:  &ds NOT FOUND!!!; ';
-  put '      %return; ';
-  put '    %end; ';
-  put ' ';
   put '    %if &fmt=Y %then %do; ';
   put '      /** ';
   put '        * Extract format definitions ';
@@ -24429,22 +24465,37 @@ data _null_;
   put '      format _numeric_ bart.; ';
   put '    %do i=1 %to &numcols; ';
   put '      %if &&typelong&i=char or &fmt=Y %then %do; ';
-  put '        if findc(&&name&i,''"\''!!''0A0D09000E0F010210111A''x) then do; ';
-  put '          &&name&i=''"''!!trim( ';
-  put '            prxchange(''s/"/\\"/'',-1,        /* double quote */ ';
-  put '            prxchange(''s/\x0A/\n/'',-1,      /* new line */ ';
-  put '            prxchange(''s/\x0D/\r/'',-1,      /* carriage return */ ';
-  put '            prxchange(''s/\x09/\\t/'',-1,     /* tab */ ';
-  put '            prxchange(''s/\x00/\\u0000/'',-1, /* NUL */ ';
-  put '            prxchange(''s/\x0E/\\u000E/'',-1, /* SS  */ ';
-  put '            prxchange(''s/\x0F/\\u000F/'',-1, /* SF  */ ';
-  put '            prxchange(''s/\x01/\\u0001/'',-1, /* SOH */ ';
-  put '            prxchange(''s/\x02/\\u0002/'',-1, /* STX */ ';
-  put '            prxchange(''s/\x10/\\u0010/'',-1, /* DLE */ ';
-  put '            prxchange(''s/\x11/\\u0011/'',-1, /* DC1 */ ';
-  put '            prxchange(''s/\x1A/\\u001A/'',-1, /* SUB */ ';
-  put '            prxchange(''s/\\/\\\\/'',-1,&&name&i) ';
-  put '          )))))))))))))!!''"''; ';
+  put '        if findc(&&name&i,''"\''!! ';
+  put '          ''000102030405060708090A0B0C0D0E0F''x!! ';
+  put '          ''101112131415161718191A1B1C1D1E1F''x) then do; ';
+  put '          /* Escape literal backslashes before adding any JSON escapes. */ ';
+  put '          if findc(&&name&i,''\'') then ';
+  put '            &&name&i=prxchange(''s/\\/\\\\/'',-1,&&name&i); ';
+  put '          if findc(&&name&i,''"'') then ';
+  put '            &&name&i=prxchange(''s/"/\\"/'',-1,&&name&i); ';
+  put '          %do j=1 %to 3; ';
+  put '            %let hex=%scan(0A 0D 09,&j,%str( )); ';
+  put '            if findc(&&name&i,"&hex"x) then ';
+  put '              &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '          %end; ';
+  put '          /* Previously handled controls and upload-related controls. */ ';
+  put '          if findc(&&name&i,''000E0F010210111A1618''x) then do; ';
+  put '            %do j=1 %to 10; ';
+  put '              %let hex=%scan(00 0E 0F 01 02 10 11 1A 16 18,&j,%str( )); ';
+  put '              if findc(&&name&i,"&hex"x) then ';
+  put '                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '            %end; ';
+  put '          end; ';
+  put '          /* Remaining JSON control characters. */ ';
+  put '          if findc(&&name&i,''0304050607080B0C1213141517191B1C1D1E1F''x) then do; ';
+  put '            %do j=1 %to 19; ';
+  put '              %let hex=%scan(03 04 05 06 07 08 0B 0C 12 13 ';
+  put '                14 15 17 19 1B 1C 1D 1E 1F,&j,%str( )); ';
+  put '              if findc(&&name&i,"&hex"x) then ';
+  put '                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '            %end; ';
+  put '          end; ';
+  put '          &&name&i=''"''!!trim(&&name&i)!!''"''; ';
   put '        end; ';
   put '        /* trim (not cats) so leading blanks are retained */ ';
   put '        else &&name&i=''"''!!trim(&&name&i)!!''"''; ';
@@ -27857,8 +27908,8 @@ data _null_;
   put '  ,showmeta=N ';
   put '  ,maxobs=MAX ';
   put ')/*/STORE SOURCE*/; ';
-  put '%local tempds colinfo fmtds i numcols numobs stmt_obs lastobs optval ';
-  put '  tmpds1 tmpds2 tmpds3 tmpds4; ';
+  put '%local tempds colinfo fmtds i j hex numcols numobs stmt_obs ';
+  put '  lastobs optval tmpds1 tmpds2 tmpds3 tmpds4; ';
   put '%let numcols=0; ';
   put '%if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;); ';
   put ' ';
@@ -27869,6 +27920,12 @@ data _null_;
   put '  run; ';
   put '%end; ';
   put '%else %if (&action=ARR or &action=OBJ) %then %do; ';
+  put '  /* Validate before creating any temporary files or datasets. */ ';
+  put '  %if %sysfunc(exist(&ds)) ne 1 and %sysfunc(exist(&ds,VIEW)) ne 1 ';
+  put '  %then %do; ';
+  put '    %put &sysmacroname:  &ds NOT FOUND!!!; ';
+  put '    %return; ';
+  put '  %end; ';
   put '  /* force variable names to always be uppercase in the JSON */ ';
   put '  options validvarname=upcase; ';
   put '  /* To avoid issues with _webout on EBI - such as encoding diffs and truncation ';
@@ -27963,12 +28020,6 @@ data _null_;
   put '  %end; ';
   put '  %else %if &engine=DATASTEP %then %do; ';
   put '    %datastep: ';
-  put '    %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1 ';
-  put '    %then %do; ';
-  put '      %put &sysmacroname:  &ds NOT FOUND!!!; ';
-  put '      %return; ';
-  put '    %end; ';
-  put ' ';
   put '    %if &fmt=Y %then %do; ';
   put '      /** ';
   put '        * Extract format definitions ';
@@ -28095,22 +28146,37 @@ data _null_;
   put '      format _numeric_ bart.; ';
   put '    %do i=1 %to &numcols; ';
   put '      %if &&typelong&i=char or &fmt=Y %then %do; ';
-  put '        if findc(&&name&i,''"\''!!''0A0D09000E0F010210111A''x) then do; ';
-  put '          &&name&i=''"''!!trim( ';
-  put '            prxchange(''s/"/\\"/'',-1,        /* double quote */ ';
-  put '            prxchange(''s/\x0A/\n/'',-1,      /* new line */ ';
-  put '            prxchange(''s/\x0D/\r/'',-1,      /* carriage return */ ';
-  put '            prxchange(''s/\x09/\\t/'',-1,     /* tab */ ';
-  put '            prxchange(''s/\x00/\\u0000/'',-1, /* NUL */ ';
-  put '            prxchange(''s/\x0E/\\u000E/'',-1, /* SS  */ ';
-  put '            prxchange(''s/\x0F/\\u000F/'',-1, /* SF  */ ';
-  put '            prxchange(''s/\x01/\\u0001/'',-1, /* SOH */ ';
-  put '            prxchange(''s/\x02/\\u0002/'',-1, /* STX */ ';
-  put '            prxchange(''s/\x10/\\u0010/'',-1, /* DLE */ ';
-  put '            prxchange(''s/\x11/\\u0011/'',-1, /* DC1 */ ';
-  put '            prxchange(''s/\x1A/\\u001A/'',-1, /* SUB */ ';
-  put '            prxchange(''s/\\/\\\\/'',-1,&&name&i) ';
-  put '          )))))))))))))!!''"''; ';
+  put '        if findc(&&name&i,''"\''!! ';
+  put '          ''000102030405060708090A0B0C0D0E0F''x!! ';
+  put '          ''101112131415161718191A1B1C1D1E1F''x) then do; ';
+  put '          /* Escape literal backslashes before adding any JSON escapes. */ ';
+  put '          if findc(&&name&i,''\'') then ';
+  put '            &&name&i=prxchange(''s/\\/\\\\/'',-1,&&name&i); ';
+  put '          if findc(&&name&i,''"'') then ';
+  put '            &&name&i=prxchange(''s/"/\\"/'',-1,&&name&i); ';
+  put '          %do j=1 %to 3; ';
+  put '            %let hex=%scan(0A 0D 09,&j,%str( )); ';
+  put '            if findc(&&name&i,"&hex"x) then ';
+  put '              &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '          %end; ';
+  put '          /* Previously handled controls and upload-related controls. */ ';
+  put '          if findc(&&name&i,''000E0F010210111A1618''x) then do; ';
+  put '            %do j=1 %to 10; ';
+  put '              %let hex=%scan(00 0E 0F 01 02 10 11 1A 16 18,&j,%str( )); ';
+  put '              if findc(&&name&i,"&hex"x) then ';
+  put '                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '            %end; ';
+  put '          end; ';
+  put '          /* Remaining JSON control characters. */ ';
+  put '          if findc(&&name&i,''0304050607080B0C1213141517191B1C1D1E1F''x) then do; ';
+  put '            %do j=1 %to 19; ';
+  put '              %let hex=%scan(03 04 05 06 07 08 0B 0C 12 13 ';
+  put '                14 15 17 19 1B 1C 1D 1E 1F,&j,%str( )); ';
+  put '              if findc(&&name&i,"&hex"x) then ';
+  put '                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i); ';
+  put '            %end; ';
+  put '          end; ';
+  put '          &&name&i=''"''!!trim(&&name&i)!!''"''; ';
   put '        end; ';
   put '        /* trim (not cats) so leading blanks are retained */ ';
   put '        else &&name&i=''"''!!trim(&&name&i)!!''"''; ';
@@ -29407,22 +29473,22 @@ libname &libref1 clear;
 
       %mv_getgroupmembers(All Users)
 
-  outputs:
+  The output contains exactly these member columns on every path:
 
-      ordinal_root num,
-      ordinal_items num,
-      version num,
+      version num(8),
       id char(256),
       name char(256),
       providerId char(32),
-      implicit num,
       type char(32)
 
-  `type` is the member type (user or group) and is declared on every path.
-  `implicit` is declared so a caller reading it does not fail with "Variable
-  implicit not found", but the identities API returns no such field, so the
-  column is present and always missing.  A group with no members, and a group
-  id the server does not know, both return the columns above with zero rows.
+  Other identities API fields and JSON engine ordinal columns are not included.
+  `type` is the member type (user or group). A group with no members, and a
+  group id the server does not know, return these columns with zero rows.
+
+  Output schema change: callers that used `implicit`, `ordinal_root`,
+  `ordinal_items`, or other API fields must stop relying on those columns.
+  Obtain needed additional information from the appropriate identities API;
+  JSON ordinals are engine-generated metadata.
 
   @param [in] group Group id for which to return group members
   @param [in] access_token_var= (ACCESS_TOKEN)
@@ -29454,7 +29520,7 @@ libname &libref1 clear;
     ,grant_type=sas_services
     ,outds=work.viyagroupmembers
   );
-%local oauth_bearer;
+%local oauth_bearer libref1;
 %if &grant_type=detect %then %do;
   %if %symexist(&access_token_var) %then %let grant_type=authorization_code;
   %else %let grant_type=sas_services;
@@ -29490,14 +29556,6 @@ run;
 /*data _null_;infile &fname1;input;putlog _infile_;run;*/
 %if &SYS_PROCHTTP_STATUS_CODE=404 %then %do;
   %put NOTE:  Group &group not found!!;
-  /* the same documented columns and zero rows as a group with no members -
-    call missing alone would output one all-missing observation */
-  data &outds;
-    length ordinal_root 8 ordinal_items 8 version 8
-      id $256 name $256 providerId $32 implicit 8 type $32;
-    call missing(of _all_);
-    stop;
-  run;
 %end;
 %else %do;
   %mp_abort(iftrue=(&SYS_PROCHTTP_STATUS_CODE ne 200)
@@ -29509,8 +29567,7 @@ run;
   /* a group with no members returns a collection whose items dataset carries no
     member columns, so a straight SET would raise "Variable id is uninitialized"
     and leave syscc dirty.  Only copy when there is something to copy.  The
-    documented columns are declared on both paths, so an empty group hands the
-    caller the same PDV as a populated one.  The lengths are declared because
+    member columns are declared on every path. The lengths are declared because
     the JSON engine sizes its columns to the longest value in the payload:
     $256 is the longest an active directory display name or SAM account name
     can hold, and a shorter declaration lets the engine report "Multiple
@@ -29521,19 +29578,25 @@ run;
   %if %sysfunc(exist(&itemsds))=1 %then %do;
     %if %mf_existvar(&itemsds,id)>0 %then %let hasvars=1;
   %end;
-  data &outds;
-    length ordinal_root 8 ordinal_items 8 version 8
-      id $256 name $256 providerId $32 implicit 8 type $32;
-    call missing(of _all_);
-    %if &hasvars=1 %then %do;
-      set &itemsds;
-      /* the engine emits one all-missing row for an empty collection */
-      if missing(id) then delete;
-    %end;
-    %else %do;
-      stop;
-    %end;
-  run;
+%end;
+
+data &outds;
+  length version 8 id $256 name $256 providerId $32 type $32;
+  keep version id name providerId type;
+  call missing(of _all_);
+  %if &SYS_PROCHTTP_STATUS_CODE=404 %then %do;
+    stop;
+  %end;
+  %else %if &hasvars=1 %then %do;
+    set &itemsds;
+    /* the engine emits one all-missing row for an empty collection */
+    if missing(id) then delete;
+  %end;
+  %else %do;
+    stop;
+  %end;
+run;
+%if &SYS_PROCHTTP_STATUS_CODE ne 404 %then %do;
   libname &libref1 clear;
 %end;
 
@@ -30818,11 +30881,12 @@ filename &fname0 clear;
     Valid values are "password" or "authorization_code" (unquoted).
   @param [out] outds= (work.mv_getusergroups)
     The library.dataset to be created that contains the list of groups. Format:
-  |ordinal_root|ordinal_items|version|id|implicit|name|providerId|
-  |---|---|---|---|---|---|---|
-  |1|1|1|viyagroup18|0|SAS Viyagroup18|ldap|
+  |version|id|implicit|name|providerId|
+  |---|---|---|---|---|
+  |1|viyagroup18|0|SAS Viyagroup18|ldap|
 
-  A user the server does not know returns the columns above with zero rows.
+  The output contains only the columns above, and rows without a name are
+  excluded. A user the server does not know returns zero rows.
 
 
   @version VIYA V.03.04
@@ -30830,9 +30894,11 @@ filename &fname0 clear;
 
   <h4> SAS Macros </h4>
   @li mp_abort.sas
+  @li mf_existvar.sas
   @li mf_getplatform.sas
   @li mf_getuniquefileref.sas
   @li mf_getuniquelibref.sas
+  @li mf_getuniquename.sas
 
 **/
 
@@ -30841,7 +30907,9 @@ filename &fname0 clear;
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
   );
-%local oauth_bearer;
+%local oauth_bearer libref1 model hasitems;
+%let hasitems=0;
+%let model=%mf_getuniquename();
 %if &grant_type=detect %then %do;
   %if %symexist(&access_token_var) %then %let grant_type=authorization_code;
   %else %let grant_type=sas_services;
@@ -30876,40 +30944,44 @@ proc http method='GET' out=&fname1 &oauth_bearer
           "Accept"="application/json";
 run;
 /*data _null_;infile &fname1;input;putlog _infile_;run;*/
-/* a 404 answers with a document that carries no items dataset, so the output
-  is written here instead, with the documented columns and zero rows, and the
-  JSON libref is never assigned */
+/* Build an empty model first so both paths have the same columns. */
+data work.&model;
+  length version 8 id $256 implicit 8 name $256 providerId $32;
+  call missing(of _all_);
+  stop;
+run;
+
+/* A 404 carries no items dataset. */
 %if &SYS_PROCHTTP_STATUS_CODE=404 %then %do;
   %put NOTE:  User &user not found!!;
-  data &outds;
-    length ordinal_root 8 ordinal_items 8 version 8
-      id $256 implicit 8 name $256 providerId $32;
-    call missing(of _all_);
-    stop;
-  run;
-  filename &fname1 clear;
-  %return;
 %end;
 %else %do;
   %mp_abort(iftrue=(&SYS_PROCHTTP_STATUS_CODE ne 200)
     ,mac=&sysmacroname
     ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
   )
+  libname &libref1 JSON fileref=&fname1;
+  %if %sysfunc(exist(&libref1..items)) %then %do;
+    %let hasitems=%mf_existvar(&libref1..items,name);
+  %end;
 %end;
-libname &libref1 JSON fileref=&fname1;
 
-/* the documented columns are declared on both paths, so a caller reads the
-  same columns whether the user has memberships or is unknown.  The lengths
-  are at least the engine's own, which are sized to the payload */
-data &outds;
-  length ordinal_root 8 ordinal_items 8 version 8
-    id $256 implicit 8 name $256 providerId $32;
-  set &libref1..items;
+data &outds(keep=version id implicit name providerId);
+  set work.&model
+    %if &hasitems %then %do;
+      &libref1..items
+    %end;
+  ;
+  if not missing(name);
 run;
 
-/* clear refs */
+proc datasets lib=work nolist;
+  delete &model;
+quit;
 filename &fname1 clear;
-libname &libref1 clear;
+%if &SYS_PROCHTTP_STATUS_CODE=200 %then %do;
+  libname &libref1 clear;
+%end;
 
 %mend mv_getusergroups;
 /**

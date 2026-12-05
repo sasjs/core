@@ -97,7 +97,7 @@ From a run of the eight `mf_getvarlist` definitions against `sas.4gl.io`:
 | Audit run with `--all-covering` | 117 seconds for one equivalent survivor across its 28 covering tests |
 | Tests that execute `mf_getvarlist` | 28 distinct tests behind 35 compiled programs; 12 macros depend on it directly |
 | Equivalent mutants | one of the eight, recorded as an expected survivor with a note |
-| Review effort | five review rounds, eight findings, all of them in the runner rather than in the macros |
+| Review effort | five review rounds, nine findings, all of them in the runner rather than in the macros |
 
 The first two figures are per definition and scale with the number of macros in the target, since the compile builds the whole library each time. The `--all-covering` figure is per covering test, so it grows with how widely the macro is used: `mf_getvarlist` is deliberately one of the more widely used base macros.
 

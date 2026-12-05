@@ -19,7 +19,13 @@
 
   The DATASTEP engine is used to handle special SAS missing numerics, and
   can also convert entire datasets to formatted values.  Output JSON is always
-  in UTF-8.
+  in UTF-8.  With ENGINE=DATASTEP, the intermediate character buffer is sized
+  from the input column length and is capped at 32767 bytes.  JSON quotes,
+  backslashes and control characters expand when escaped.  A value whose
+  serialized form exceeds its buffer may be truncated, producing invalid JSON.
+  Increasing the input column length can provide more buffer space, up to the
+  SAS limit.  Even with the maximum buffer, the serialized value including its
+  two surrounding quotes cannot exceed 32767 bytes.
 
   Usage:
 
@@ -76,8 +82,8 @@
   ,showmeta=N
   ,maxobs=MAX
 )/*/STORE SOURCE*/;
-%local tempds colinfo fmtds i numcols numobs stmt_obs lastobs optval
-  tmpds1 tmpds2 tmpds3 tmpds4;
+%local tempds colinfo fmtds i j hex numcols numobs stmt_obs
+  lastobs optval tmpds1 tmpds2 tmpds3 tmpds4;
 %let numcols=0;
 %if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;);
 
@@ -88,6 +94,12 @@
   run;
 %end;
 %else %if (&action=ARR or &action=OBJ) %then %do;
+  /* Validate before creating any temporary files or datasets. */
+  %if %sysfunc(exist(&ds)) ne 1 and %sysfunc(exist(&ds,VIEW)) ne 1
+  %then %do;
+    %put &sysmacroname:  &ds NOT FOUND!!!;
+    %return;
+  %end;
   /* force variable names to always be uppercase in the JSON */
   options validvarname=upcase;
   /* To avoid issues with _webout on EBI - such as encoding diffs and truncation
@@ -182,12 +194,6 @@
   %end;
   %else %if &engine=DATASTEP %then %do;
     %datastep:
-    %if %sysfunc(exist(&ds)) ne 1 & %sysfunc(exist(&ds,VIEW)) ne 1
-    %then %do;
-      %put &sysmacroname:  &ds NOT FOUND!!!;
-      %return;
-    %end;
-
     %if &fmt=Y %then %do;
       /**
         * Extract format definitions
@@ -314,22 +320,37 @@
       format _numeric_ bart.;
     %do i=1 %to &numcols;
       %if &&typelong&i=char or &fmt=Y %then %do;
-        if findc(&&name&i,'"\'!!'0A0D09000E0F010210111A'x) then do;
-          &&name&i='"'!!trim(
-            prxchange('s/"/\\"/',-1,        /* double quote */
-            prxchange('s/\x0A/\n/',-1,      /* new line */
-            prxchange('s/\x0D/\r/',-1,      /* carriage return */
-            prxchange('s/\x09/\\t/',-1,     /* tab */
-            prxchange('s/\x00/\\u0000/',-1, /* NUL */
-            prxchange('s/\x0E/\\u000E/',-1, /* SS  */
-            prxchange('s/\x0F/\\u000F/',-1, /* SF  */
-            prxchange('s/\x01/\\u0001/',-1, /* SOH */
-            prxchange('s/\x02/\\u0002/',-1, /* STX */
-            prxchange('s/\x10/\\u0010/',-1, /* DLE */
-            prxchange('s/\x11/\\u0011/',-1, /* DC1 */
-            prxchange('s/\x1A/\\u001A/',-1, /* SUB */
-            prxchange('s/\\/\\\\/',-1,&&name&i)
-          )))))))))))))!!'"';
+        if findc(&&name&i,'"\'!!
+          '000102030405060708090A0B0C0D0E0F'x!!
+          '101112131415161718191A1B1C1D1E1F'x) then do;
+          /* Escape literal backslashes before adding any JSON escapes. */
+          if findc(&&name&i,'\') then
+            &&name&i=prxchange('s/\\/\\\\/',-1,&&name&i);
+          if findc(&&name&i,'"') then
+            &&name&i=prxchange('s/"/\\"/',-1,&&name&i);
+          %do j=1 %to 3;
+            %let hex=%scan(0A 0D 09,&j,%str( ));
+            if findc(&&name&i,"&hex"x) then
+              &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+          %end;
+          /* Previously handled controls and upload-related controls. */
+          if findc(&&name&i,'000E0F010210111A1618'x) then do;
+            %do j=1 %to 10;
+              %let hex=%scan(00 0E 0F 01 02 10 11 1A 16 18,&j,%str( ));
+              if findc(&&name&i,"&hex"x) then
+                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+            %end;
+          end;
+          /* Remaining JSON control characters. */
+          if findc(&&name&i,'0304050607080B0C1213141517191B1C1D1E1F'x) then do;
+            %do j=1 %to 19;
+              %let hex=%scan(03 04 05 06 07 08 0B 0C 12 13
+                14 15 17 19 1B 1C 1D 1E 1F,&j,%str( ));
+              if findc(&&name&i,"&hex"x) then
+                &&name&i=prxchange("s/\x&hex/\\u00&hex/",-1,&&name&i);
+            %end;
+          end;
+          &&name&i='"'!!trim(&&name&i)!!'"';
         end;
         /* trim (not cats) so leading blanks are retained */
         else &&name&i='"'!!trim(&&name&i)!!'"';

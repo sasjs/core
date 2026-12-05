@@ -49,6 +49,51 @@ export function applyMutation(source, mutation) {
 }
 
 /**
+  @brief Counts non-overlapping occurrences of a pattern in a text
+
+  @details Used to prove a mutation reached the compiled output.  A bare
+    "contains the replacement" check is not enough: the replacement text often
+    already exists elsewhere in the library, for example in a macro's own
+    documentation examples, so the check would pass even when the change was
+    never compiled.  Counts before and after are compared instead.
+
+  @param {string} text the text to search
+  @param {string} pattern the literal to count
+  @return {number} the number of occurrences
+
+**/
+export function countOccurrences(text, pattern) {
+  if (!pattern) return 0
+  return text.split(pattern).length - 1
+}
+
+/**
+  @brief Decides whether a mutation reached the compiled output
+
+  @details A substitution must turn exactly one occurrence of the original text
+    into exactly one occurrence of the replacement.  An insertion - a
+    replacement that contains the original text, such as appending a statement -
+    leaves the original count alone and adds one replacement.  Anything else
+    means the build does not contain the change the reviewer asked for, so the
+    outcome is invalid rather than evidence about the tests.
+
+  @param {object} before counts in the unmutated program, {find, replace}
+  @param {object} after counts in the mutated program, {find, replace}
+  @param {object} mutation the definition, used to tell insertion from substitution
+  @return {boolean}
+
+**/
+export function mutationReachedBuild(before, after, mutation) {
+  const deltaFind = after.find - before.find
+  const deltaReplace = after.replace - before.replace
+
+  if (mutation.replace.includes(mutation.find)) {
+    return deltaFind === 0 && deltaReplace === 1
+  }
+  return deltaFind === -1 && deltaReplace === 1
+}
+
+/**
   @brief Turns the point where a run stopped into an outcome
 
   @details A mutation that will not compile, or that does not appear in the

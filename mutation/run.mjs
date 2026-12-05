@@ -29,7 +29,14 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { applyMutation, classify, readTestOutcome, summarise } from './lib.mjs'
+import {
+  applyMutation,
+  classify,
+  countOccurrences,
+  mutationReachedBuild,
+  readTestOutcome,
+  summarise
+} from './lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(HERE, '..')
@@ -142,6 +149,29 @@ function failure(step, result) {
   }\n${tail(result.output)}`
 }
 
+function findTestProgram(workDir, testName) {
+  const root = join(workDir, 'sasjsbuild', 'tests')
+  if (!existsSync(root)) return null
+  const prefix = `${testName.toLowerCase()}.test`
+  const matches = (name) => {
+    const lower = name.toLowerCase()
+    return lower.startsWith(prefix) && lower.endsWith('.sas')
+  }
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        const found = walk(full)
+        if (found) return found
+      } else if (matches(entry.name)) {
+        return full
+      }
+    }
+    return null
+  }
+  return walk(root)
+}
+
 function readReport(path) {
   if (!existsSync(path)) return null
   try {
@@ -241,6 +271,33 @@ function main() {
     const deploy = sasjs(['deploy', '-t', targetName])
     if (!deploy.ok) throw new Error(failure('baseline deploy', deploy))
 
+    // the compiled test program is what the server runs, and it inlines the
+    // macros the test uses, so its counts say whether the change really reached
+    // the code under test.  The whole library pack cannot be used for this: the
+    // same text appears in many unrelated macros.
+    const baselineCounts = new Map()
+    const programPaths = new Map()
+    for (const entry of selected) {
+      const programPath = findTestProgram(workDir, entry.test)
+      if (!programPath) {
+        throw new Error(
+          `baseline: no compiled program found for test ${entry.test} - the test did not compile`
+        )
+      }
+      const program = readFileSync(programPath, 'utf8')
+      programPaths.set(entry.id, programPath)
+      const counts = {
+        find: countOccurrences(program, entry.find),
+        replace: countOccurrences(program, entry.replace)
+      }
+      if (counts.find === 0) {
+        throw new Error(
+          `baseline: the compiled program for test ${entry.test} does not contain the text mutation ${entry.id} changes - the test may not inline that macro`
+        )
+      }
+      baselineCounts.set(entry.id, counts)
+    }
+
     for (const testName of testNames) {
       const { result, outcome } = runTest(sasjs, { workDir, testName, targetName })
       if (!result.ok || !outcome || !outcome.passed) {
@@ -272,12 +329,20 @@ function main() {
           outcome = classify('build')
           detail = tail(build.output, 8)
         } else {
-          // prove the change reached the compiled output before trusting a result
-          const builtPath = join(workDir, 'sasjsbuild', `${targetName}.sas`)
-          const built = existsSync(builtPath) ? readFileSync(builtPath, 'utf8') : ''
-          if (!built.includes(entry.replace)) {
+          // prove the change reached the compiled test program before trusting a
+          // result
+          const programPath = programPaths.get(entry.id)
+          const program = existsSync(programPath) ? readFileSync(programPath, 'utf8') : ''
+          const before = baselineCounts.get(entry.id)
+          const after = {
+            find: countOccurrences(program, entry.find),
+            replace: countOccurrences(program, entry.replace)
+          }
+          if (!mutationReachedBuild(before, after, entry)) {
             outcome = classify('verify')
-            detail = `mutated text absent from ${targetName}.sas`
+            detail =
+              `the compiled test program does not show the change: find ${before.find}->${after.find}, ` +
+              `replace ${before.replace}->${after.replace}`
           } else {
             const deploy = sasjs(['deploy', '-t', targetName])
             if (!deploy.ok) {

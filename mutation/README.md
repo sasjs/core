@@ -28,7 +28,7 @@ For every definition, against a real SAS environment:
 1. Copies the repo's macro folders into a temporary project, so the working tree is never modified. The unmutated source is read from this repository at the start of each definition, which means one mutation can never leak into the next.
 2. Applies the change and refuses to continue unless it matched exactly once.
 3. Runs `sasjs cb` to compile and build the service pack.
-4. Reads `sasjsbuild/<target>.sas` back and confirms the changed text is really in the compiled output. A mutation that never reached the build tells us nothing about the tests.
+4. Reads the compiled copy of the test program back (`sasjsbuild/tests/...`) and compares the counts with the unmutated build: exactly one occurrence of the original text must have become exactly one occurrence of the replacement. The compiled program is what the server runs. A plain substring search would prove nothing here, because replacement text such as `dlm=%str(,)` already appears in a macro's documentation examples, and the whole library pack cannot be used for the same reason.
 5. Deploys to an isolated app location and runs the named test.
 6. Restores the file and moves on.
 

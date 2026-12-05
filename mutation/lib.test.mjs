@@ -4,7 +4,14 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { applyMutation, classify, readTestOutcome, summarise } from './lib.mjs'
+import {
+  applyMutation,
+  classify,
+  countOccurrences,
+  mutationReachedBuild,
+  readTestOutcome,
+  summarise
+} from './lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -35,6 +42,59 @@ test('refuses a no-op change', () => {
   assert.throws(
     () => applyMutation('alpha', mutation({ replace: 'alpha' })),
     /identical/
+  )
+})
+
+test('counts occurrences of a literal', () => {
+  assert.equal(countOccurrences('a b a b a', 'a'), 3)
+  assert.equal(countOccurrences('a b a b a', 'c'), 0)
+  assert.equal(countOccurrences('a b a b a', ''), 0)
+})
+
+const substitution = { id: 's', find: 'alpha', replace: 'beta' }
+const insertion = { id: 'i', find: 'alpha', replace: 'alpha more' }
+
+test('accepts a build where the change replaced exactly one occurrence', () => {
+  assert.equal(
+    mutationReachedBuild({ find: 1, replace: 0 }, { find: 0, replace: 1 }, substitution),
+    true
+  )
+})
+
+test('accepts a change whose replacement text already existed elsewhere', () => {
+  // the replacement appears in a documentation example before the mutation, so
+  // the count has to rise by one rather than merely be non-zero
+  assert.equal(
+    mutationReachedBuild({ find: 1, replace: 2 }, { find: 0, replace: 3 }, substitution),
+    true
+  )
+})
+
+test('accepts an insertion, where the original text survives inside the replacement', () => {
+  assert.equal(
+    mutationReachedBuild({ find: 1, replace: 0 }, { find: 1, replace: 1 }, insertion),
+    true
+  )
+})
+
+test('rejects a build where the original text is still there', () => {
+  assert.equal(
+    mutationReachedBuild({ find: 1, replace: 2 }, { find: 1, replace: 2 }, substitution),
+    false
+  )
+})
+
+test('rejects a build where nothing was inserted', () => {
+  assert.equal(
+    mutationReachedBuild({ find: 1, replace: 0 }, { find: 1, replace: 0 }, insertion),
+    false
+  )
+})
+
+test('rejects a build where the original text was lost without the change', () => {
+  assert.equal(
+    mutationReachedBuild({ find: 1, replace: 2 }, { find: 0, replace: 2 }, substitution),
+    false
   )
 })
 

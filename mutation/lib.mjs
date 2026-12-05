@@ -41,7 +41,7 @@ export function applyMutation(source, mutation) {
   }
   if (matches > 1) {
     throw new Error(
-      `mutation ${id}: pattern matches ${matches} times - widen it so exactly one site changes`
+      `mutation ${id}: pattern matches ${matches} times - narrow it with more surrounding context so exactly one site changes`
     )
   }
 

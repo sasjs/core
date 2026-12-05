@@ -158,17 +158,13 @@ function readReport(path) {
 
 function prepareProject({ config, target, workDir, appLoc }) {
   // copy the whole working tree apart from build output, so the temp project is
-  // exactly what a developer would compile - including the test init and term
-  // programs and any folder the target names
+  // exactly what a developer would compile - the test init and term programs,
+  // any folder the target names, and the git ignored .env files that hold the
+  // sasjs token
   const skip = new Set(['node_modules', '.git', 'sasjsbuild', 'sasjsresults'])
   for (const entry of readdirSync(REPO)) {
     if (skip.has(entry)) continue
     cpSync(join(REPO, entry), join(workDir, entry), { recursive: true })
-  }
-
-  // credentials: sasjs keeps the token in .env.<target> in the project root
-  for (const entry of readdirSync(REPO)) {
-    if (entry.startsWith('.env')) cpSync(join(REPO, entry), join(workDir, entry))
   }
 
   const scoped = {

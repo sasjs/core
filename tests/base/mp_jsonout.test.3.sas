@@ -111,3 +111,92 @@ quit;
   desc=Unformatted control character values round trip,
   outds=work.test_results
 )
+
+/* Long control-heavy value near the character limit. */
+
+filename nearref temp;
+data work.nearlim;
+  length x $21835;
+  x=' '!!repeat('16'x,5459);
+run;
+%mp_assertscope(SNAPSHOT)
+%mp_jsonout(OPEN,jref=nearref)
+%mp_jsonout(OBJ,work.nearlim,jref=nearref,fmt=N,dslabel=demo)
+%mp_jsonout(CLOSE,jref=nearref)
+%mp_assertscope(COMPARE,
+  desc=mp_jsonout does not leak macro variables for long values,
+  outds=work.test_results
+)
+libname nearjson JSON fileref=nearref;
+%mp_assert(
+  iftrue=(&syscc=0),
+  desc=Long control-heavy value produces valid JSON,
+  outds=work.test_results
+)
+proc compare base=work.nearlim compare=nearjson.demo(keep=x);
+quit;
+%let sysinfo_masked=%sysfunc(band(&sysinfo,64+128+4096+32768));
+%mp_assert(
+  iftrue=(&sysinfo_masked=0),
+  desc=Long control-heavy value round trips without truncation,
+  outds=work.test_results
+)
+
+/* Short values in a maximum-length column. */
+
+data work.wide;
+  length x $32767;
+  x='short value'; output;
+  x='  quote " slash \ '!!'1618'x; output;
+run;
+filename wideref temp;
+%mp_assertscope(SNAPSHOT)
+%mp_jsonout(OPEN,jref=wideref)
+%mp_jsonout(OBJ,work.wide,jref=wideref,fmt=N,dslabel=wide)
+%mp_jsonout(CLOSE,jref=wideref)
+%mp_assertscope(COMPARE,
+  desc=mp_jsonout does not leak macro variables for wide columns,
+  outds=work.test_results
+)
+libname widejson JSON fileref=wideref;
+%mp_assert(
+  iftrue=(%sysfunc(libref(widejson))=0),
+  desc=Short values in wide column produce valid JSON,
+  outds=work.test_results
+)
+proc compare base=work.wide compare=widejson.wide(keep=x);
+quit;
+%let sysinfo_masked=%sysfunc(band(&sysinfo,64+128+4096+32768));
+%mp_assert(
+  iftrue=(&sysinfo_masked=0),
+  desc=Short values in wide column round trip,
+  outds=work.test_results
+)
+
+/* Long plain value: retain the documented no-abort behavior. */
+
+data work.longplain;
+  length x $32767;
+  x=repeat('a',32765);
+run;
+filename longref temp;
+filename errlog temp;
+%mp_jsonout(OPEN,jref=longref)
+%let prior_syscc=&syscc;
+%let old_syntaxcheck=%sysfunc(getoption(syntaxcheck));
+%let old_obs=%sysfunc(getoption(obs));
+proc printto log=errlog new;
+run;
+%mp_jsonout(OBJ,work.longplain,jref=longref,fmt=N)
+%let long_syscc=&syscc;
+options nosyntaxcheck obs=max;
+%let syscc=0;
+proc printto;
+run;
+%mp_assert(
+  iftrue=(&long_syscc=0),
+  desc=Long plain value does not trigger an overflow abort,
+  outds=work.test_results
+)
+options &old_syntaxcheck obs=&old_obs;
+%let syscc=&prior_syscc;

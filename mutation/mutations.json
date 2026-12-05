@@ -1,5 +1,32 @@
 [
   {
+    "id": "getuniquelibref-skip-odd",
+    "macro": "mf_getuniquelibref",
+    "test": "mf_getuniquelibref",
+    "expected": "killed",
+    "description": "The loop increments twice and skips available odd suffixes",
+    "find": "    %end;\n  %end;\n\n  %put %str(ERR)OR: No usable libref",
+    "replace": "    %end;\n    %let x = %eval(&x + 1);\n  %end;\n\n  %put %str(ERR)OR: No usable libref"
+  },
+  {
+    "id": "nobs-counts-deleted",
+    "macro": "mf_nobs",
+    "test": "mf_nobs",
+    "expected": "killed",
+    "description": "The count includes physically deleted observations",
+    "find": "%mf_getattrn(&libds,NLOBS)",
+    "replace": "%mf_getattrn(&libds,NOBS)"
+  },
+  {
+    "id": "existds-ignores-views",
+    "macro": "mf_existds",
+    "test": "mf_existds",
+    "expected": "killed",
+    "description": "A view is not recognized as an existing dataset",
+    "find": "%if %sysfunc(exist(&libds)) ne 1 & %sysfunc(exist(&libds,VIEW)) ne 1 %then 0;",
+    "replace": "%if %sysfunc(exist(&libds)) ne 1 %then 0;"
+  },
+  {
     "id": "getvarlist-dlm-default",
     "macro": "mf_getvarlist",
     "test": "mf_getvarlist",

@@ -21,6 +21,18 @@ data work.nobs_zero;
   stop;
 run;
 
+/* Keep a physical deleted row to distinguish NLOBS from NOBS. */
+data work.nobs_deleted(compress=no);
+  do i=1 to 3;
+    output;
+  end;
+run;
+
+data work.nobs_deleted;
+  modify work.nobs_deleted;
+  if i=2 then remove;
+run;
+
 %mp_assertscope(SNAPSHOT)
 %put scope check:%mf_nobs(work.nobs_test);
 %mp_assertscope(COMPARE,
@@ -37,5 +49,18 @@ run;
 %mp_assert(
   iftrue=(%mf_nobs(work.nobs_zero)=0),
   desc=Checking that an empty dataset returns zero,
+  outds=work.test_results
+)
+
+%mp_assertscope(SNAPSHOT)
+%put scope check:%mf_nobs(work.nobs_deleted);
+%mp_assertscope(COMPARE,
+  desc=Checking mf_nobs scope with deleted rows,
+  outds=work.test_results
+)
+
+%mp_assert(
+  iftrue=(%mf_nobs(work.nobs_deleted)=2),
+  desc=Checking deleted observations are excluded from the count,
   outds=work.test_results
 )

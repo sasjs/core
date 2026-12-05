@@ -46,7 +46,6 @@
       &prefix&x
       %return;
     %end;
-    %let x = %eval(&x + 1);
   %end;
 
   %put %str(ERR)OR: No usable libref in range &prefix.0-&maxtries;

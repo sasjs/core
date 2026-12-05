@@ -31,6 +31,7 @@
     "build": "npx @sasjs/cli cbd -t server",
     "docs": "npx @sasjs/cli doc -t docsonly && ./sasjs/utils/build.sh",
     "test": "npx @sasjs/cli test -t server",
+    "mutation": "node mutation/run.mjs",
     "lint": "npx @sasjs/cli lint",
     "release": "sasjs-release",
     "prepublishOnly": "node -e \"const v=require('./package.json').version; if (/^0\\.0\\.0/.test(v)) { console.error('refusing to publish ' + v + ': the version is stamped from the tag when publishing'); process.exit(1) }\""

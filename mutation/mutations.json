@@ -1,0 +1,75 @@
+[
+  {
+    "id": "getvarlist-dlm-default",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "The default delimiter becomes a comma instead of a space",
+    "find": "dlm=%str( )",
+    "replace": "dlm=%str(,)"
+  },
+  {
+    "id": "getvarlist-quote-double",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "quote=double produces single quotes",
+    "find": "%let q=%qsysfunc(byte(34));",
+    "replace": "%let q=%qsysfunc(byte(39));"
+  },
+  {
+    "id": "getvarlist-filter-bypass",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "typefilter=A no longer returns every column",
+    "find": "%if &vtype=&typefilter or &typefilter=A %then %do;",
+    "replace": "%if &vtype=&typefilter %then %do;"
+  },
+  {
+    "id": "getvarlist-filter-inverted",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "typefilter=N returns character columns and C returns numeric",
+    "find": "%if &vtype=&typefilter or &typefilter=A %then %do;",
+    "replace": "%if &vtype ne &typefilter or &typefilter=A %then %do;"
+  },
+  {
+    "id": "getvarlist-quote-single",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "quote=single produces double quotes",
+    "find": "%else %if %upcase(&quote)=SINGLE %then %let q=%qsysfunc(byte(39));",
+    "replace": "%else %if %upcase(&quote)=SINGLE %then %let q=%qsysfunc(byte(34));"
+  },
+  {
+    "id": "getvarlist-scope-leak",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "var is no longer local, so it leaks into the caller's scope",
+    "find": "%local outvar dsid nvars x rc dlm q var vtype;",
+    "replace": "%local outvar dsid nvars x rc dlm q vtype;"
+  },
+  {
+    "id": "getvarlist-error-value",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "killed",
+    "description": "An unopenable dataset returns a placeholder instead of an empty list",
+    "find": "%put &sysmacroname: Unable to open &libds (rc=&dsid);",
+    "replace": "%put &sysmacroname: Unable to open &libds (rc=&dsid);%let outvar=UNABLE_TO_OPEN;"
+  },
+  {
+    "id": "getvarlist-nvars-bound",
+    "macro": "mf_getvarlist",
+    "test": "mf_getvarlist",
+    "expected": "survived",
+    "description": "The loop guard accepts a zero column count",
+    "find": "%if &nvars>0 %then %do;",
+    "replace": "%if &nvars>=0 %then %do;",
+    "note": "Equivalent mutant: with zero columns the loop has nothing to iterate over either way, so no test can tell the two apart."
+  }
+]

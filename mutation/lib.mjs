@@ -49,6 +49,50 @@ export function applyMutation(source, mutation) {
 }
 
 /**
+  @brief Derives the test name from a compiled program's file name
+
+  @details A compiled test program is named after its test, with an optional
+    numeric suffix for variants: mf_getvarlist.test.sas and
+    mf_getvarlist.test.2.sas both belong to the test mf_getvarlist, which is
+    the name the CLI takes as its filter.
+
+  @param {string} fileName the compiled program file name
+  @return {string|null} the test name, or null for a non-test program
+
+**/
+export function testNameFromProgram(fileName) {
+  const lower = fileName.toLowerCase()
+  if (!lower.endsWith('.sas')) return null
+  const index = lower.indexOf('.test')
+  if (index <= 0) return null
+  return lower.slice(0, index)
+}
+
+/**
+  @brief Finds the tests whose compiled program contains a piece of text
+
+  @details This is the dependency selection: the compiled program is what the
+    server runs, with the macros it uses inlined, so a program that contains the
+    macro's text is a test that executes that macro - directly or through any
+    number of intermediate macros.  Nothing is inferred from imports or naming.
+
+  @param {Array<object>} programs entries with `name` and `content`
+  @param {string} text the text to look for
+  @return {Array<string>} distinct test names, in the order they were found
+
+**/
+export function testsContaining(programs, text) {
+  if (!text) return []
+  const found = []
+  for (const program of programs) {
+    if (program.content.includes(text) && !found.includes(program.name)) {
+      found.push(program.name)
+    }
+  }
+  return found
+}
+
+/**
   @brief Counts non-overlapping occurrences of a pattern in a text
 
   @details Used to prove a mutation reached the compiled output.  A bare

@@ -10,7 +10,9 @@ import {
   countOccurrences,
   mutationReachedBuild,
   readTestOutcome,
-  summarise
+  summarise,
+  testNameFromProgram,
+  testsContaining
 } from './lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -49,6 +51,43 @@ test('counts occurrences of a literal', () => {
   assert.equal(countOccurrences('a b a b a', 'a'), 3)
   assert.equal(countOccurrences('a b a b a', 'c'), 0)
   assert.equal(countOccurrences('a b a b a', ''), 0)
+})
+
+test('derives the test name from a compiled program name', () => {
+  assert.equal(testNameFromProgram('mf_getvarlist.test.sas'), 'mf_getvarlist')
+  assert.equal(testNameFromProgram('mf_getvarlist.test.2.sas'), 'mf_getvarlist')
+  assert.equal(testNameFromProgram('mp_jsonout.test.nofix.sas'), 'mp_jsonout')
+})
+
+test('ignores programs that are not tests', () => {
+  assert.equal(testNameFromProgram('mf_getvarlist.sas'), null)
+  assert.equal(testNameFromProgram('testinit.sas'), null)
+  assert.equal(testNameFromProgram('notes.txt'), null)
+})
+
+test('selects every test whose compiled program contains the text', () => {
+  const programs = [
+    { name: 'mf_getvarlist', content: 'alpha' },
+    { name: 'mp_derivedvars', content: 'alpha' },
+    { name: 'mp_jsonout', content: 'gamma' }
+  ]
+  assert.deepEqual(testsContaining(programs, 'alpha'), [
+    'mf_getvarlist',
+    'mp_derivedvars'
+  ])
+})
+
+test('a test with variants is named once per program but deduplicated', () => {
+  const programs = [
+    { name: 'mf_getvarlist', content: 'alpha' },
+    { name: 'mf_getvarlist', content: 'alpha' }
+  ]
+  assert.deepEqual(testsContaining(programs, 'alpha'), ['mf_getvarlist'])
+})
+
+test('no text matches nothing', () => {
+  assert.deepEqual(testsContaining([{ name: 'x', content: 'alpha' }], ''), [])
+  assert.deepEqual(testsContaining([{ name: 'x', content: 'alpha' }], 'beta'), [])
 })
 
 const substitution = { id: 's', find: 'alpha', replace: 'beta' }

@@ -29,10 +29,18 @@ For every definition, against a real SAS environment:
 2. Applies the change and refuses to continue unless it matched exactly once.
 3. Runs `sasjs cb` to compile and build the service pack.
 4. Reads the compiled copy of the test program back (`sasjsbuild/tests/...`) and compares the counts with the unmutated build: exactly one occurrence of the original text must have become exactly one occurrence of the replacement. The compiled program is what the server runs. A plain substring search would prove nothing here, because replacement text such as `dlm=%str(,)` already appears in a macro's documentation examples, and the whole library pack cannot be used for the same reason.
-5. Deploys to an isolated app location and runs the named test.
+5. Deploys to an isolated app location and runs the test the definition names, or every covering test with `--all-covering`.
 6. Restores the file and moves on.
 
 An unmutated baseline runs first and must pass, otherwise the run stops: a suite that is already red cannot demonstrate anything.
+
+## Which tests run
+
+A definition names one test, but the macro is usually exercised by more than that test. The runner reads the compiled test programs under `sasjsbuild/tests/` and finds the ones that contain the macro's own definition (`%macro <name>(`), which is the list of tests that actually execute that macro, directly or through any number of intermediate macros. The anchor is the definition, not the text a mutation changes: a line such as `dlm=%str( )` appears in dozens of unrelated macros, so matching on it would claim coverage that does not exist.
+
+The definition's named test must be in that list, otherwise the run stops: a definition pointing at a test that does not run the macro would read as a clean survivor without measuring anything.
+
+By default the runner executes only the named test, which keeps a run short, and prints how many tests cover the macro. `--all-covering` executes every covering test and treats the mutation as killed if any of them fails, which is what an audit pass should use.
 
 ## Outcomes
 
@@ -64,6 +72,7 @@ Useful options:
 node mutation/run.mjs --only getvarlist-quote-single   # one definition
 node mutation/run.mjs --keep                           # leave the temp project behind
 node mutation/run.mjs --report /tmp/mutation.json      # machine readable copy
+node mutation/run.mjs --all-covering --only <id>       # every test that runs the macro
 ```
 
 `--cli <path>/build/index.js` points the runner at a specific CLI build; without it the runner uses an installed `node_modules/@sasjs/cli`, and otherwise `npx @sasjs/cli@latest`.
@@ -76,6 +85,21 @@ node mutation/run.mjs --report /tmp/mutation.json      # machine readable copy
 - A CLI timeout does not prove the remote SAS work has stopped. Investigate an uncertain run before drawing conclusions from it.
 - Keep credentials in `.env.<target>` (git ignored) or in environment variables. Never put them in a definition or a report.
 - `--keep` retains the temporary project, which is a copy of the working tree and therefore includes `.env.<target>` and the token it holds. Delete the kept directory as soon as you are done inspecting it.
+
+## Measurements
+
+From a run of the eight `mf_getvarlist` definitions against `sas.4gl.io`:
+
+| Figure | Value |
+|---|---|
+| Wall time per definition | 27-33 seconds, including compile, build, deploy and the test |
+| Whole default run | about four and a half minutes for eight definitions plus the baseline |
+| Audit run with `--all-covering` | 117 seconds for one equivalent survivor across its 28 covering tests |
+| Tests that execute `mf_getvarlist` | 28 distinct tests behind 35 compiled programs; 12 macros depend on it directly |
+| Equivalent mutants | one of the eight, recorded as an expected survivor with a note |
+| Review effort | five review rounds, eight findings, all of them in the runner rather than in the macros |
+
+The first two figures are per definition and scale with the number of macros in the target, since the compile builds the whole library each time. The `--all-covering` figure is per covering test, so it grows with how widely the macro is used: `mf_getvarlist` is deliberately one of the more widely used base macros.
 
 ## What the tests here cover
 

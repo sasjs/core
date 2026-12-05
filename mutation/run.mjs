@@ -35,7 +35,9 @@ import {
   countOccurrences,
   mutationReachedBuild,
   readTestOutcome,
-  summarise
+  summarise,
+  testNameFromProgram,
+  testsContaining
 } from './lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -51,6 +53,8 @@ function usage() {
   --cli <file>           path to @sasjs/cli build/index.js (default: the copy in
                          this repo if installed, otherwise npx @sasjs/cli)
   --only <id[,id]>       run a subset of the definitions
+  --all-covering         run every test whose compiled program contains the
+                         mutation's text, not just the one the definition names
   --report <file>        write the JSON report to a file
   --keep                 keep the temporary project for inspection
   --timeout <seconds>    per command timeout (default 600)
@@ -96,6 +100,9 @@ function parseArgs(argv) {
         break
       case '--keep':
         args.keep = true
+        break
+      case '--all-covering':
+        args.allCovering = true
         break
       case '--help':
       case '-h':
@@ -170,6 +177,25 @@ function findTestProgram(workDir, testName) {
     return null
   }
   return walk(root)
+}
+
+function loadTestPrograms(workDir) {
+  const root = join(workDir, 'sasjsbuild', 'tests')
+  if (!existsSync(root)) return []
+  const programs = []
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+      } else {
+        const name = testNameFromProgram(entry.name)
+        if (name) programs.push({ name, path: full, content: readFileSync(full, 'utf8') })
+      }
+    }
+  }
+  walk(root)
+  return programs
 }
 
 function readReport(path) {
@@ -264,7 +290,6 @@ function main() {
 
   try {
     // a passing baseline first: without it nothing below means anything
-    const testNames = [...new Set(selected.map((entry) => entry.test))]
     console.log('baseline (unmutated)')
     const build = sasjs(['cb', '-t', targetName])
     if (!build.ok) throw new Error(failure('baseline build', build))
@@ -298,6 +323,33 @@ function main() {
       baselineCounts.set(entry.id, counts)
     }
 
+    // which tests actually execute the macro, read from the compiled programs
+    // rather than guessed from imports or names.  The anchor is the macro's own
+    // definition, not the text a mutation changes: a line such as dlm=%str( )
+    // appears in dozens of unrelated macros, so matching on it would claim
+    // coverage that does not exist.
+    const programs = loadTestPrograms(workDir)
+    const covering = new Map()
+    for (const entry of selected) {
+      const tests = testsContaining(programs, `%macro ${entry.macro}(`)
+      if (!tests.includes(entry.test)) {
+        throw new Error(
+          `definition ${entry.id} names test ${entry.test}, but that test's compiled program does not contain the text the mutation changes. Tests that do: ${
+            tests.join(', ') || 'none'
+          }`
+        )
+      }
+      covering.set(entry.id, tests)
+      if (tests.length > 1) {
+        console.log(`  ${entry.id}: exercised by ${tests.length} tests`)
+      }
+    }
+
+    const testNames = args.allCovering
+      ? [...new Set(selected.flatMap((entry) => covering.get(entry.id)))]
+      : [...new Set(selected.map((entry) => entry.test))]
+    if (args.allCovering) console.log(`  running ${testNames.length} covering tests`)
+
     for (const testName of testNames) {
       const { result, outcome } = runTest(sasjs, { workDir, testName, targetName })
       if (!result.ok || !outcome || !outcome.passed) {
@@ -319,6 +371,7 @@ function main() {
 
       let outcome
       let detail = ''
+      let testsRun = 0
 
       try {
         const mutated = applyMutation(pristine, entry)
@@ -349,23 +402,45 @@ function main() {
               outcome = classify('deploy')
               detail = tail(deploy.output, 8)
             } else {
-              const { result, report, outcome: testOutcome } = runTest(sasjs, {
-                workDir,
-                testName: entry.test,
-                targetName
-              })
-              if (!testOutcome || !testOutcome.completed) {
-                outcome = classify('execute')
-                detail = `the test produced no result\n${tail(result.output, 6)}`
-              } else if (testOutcome.passed && !result.ok) {
-                // a non-zero exit with a clean report means the two disagree, so
-                // the run is not evidence that the test passed
-                outcome = classify('execute')
-                detail = `the CLI exited ${result.status} but the report shows no failed assertion`
-              } else {
-                outcome = classify('test', testOutcome.passed)
-                if (testOutcome.failed) detail = failedAssertions(report)
+              const testsToRun = args.allCovering
+                ? covering.get(entry.id)
+                : [entry.test]
+              let ran = 0
+              let firstFailure = null
+
+              for (const testName of testsToRun) {
+                const { result, report, outcome: testOutcome } = runTest(sasjs, {
+                  workDir,
+                  testName,
+                  targetName
+                })
+                ran++
+
+                if (!testOutcome || !testOutcome.completed) {
+                  outcome = classify('execute')
+                  detail = `${testName} produced no result\n${tail(result.output, 6)}`
+                  break
+                }
+                if (testOutcome.passed && !result.ok) {
+                  // a non-zero exit with a clean report means the two disagree,
+                  // so the run is not evidence that the test passed
+                  outcome = classify('execute')
+                  detail = `the CLI exited ${result.status} for ${testName} but the report shows no failed assertion`
+                  break
+                }
+                if (testOutcome.failed) {
+                  firstFailure = { testName, report }
+                  break
+                }
               }
+
+              if (!outcome) {
+                outcome = classify('test', firstFailure === null)
+                if (firstFailure) {
+                  detail = `${firstFailure.testName}: ${failedAssertions(firstFailure.report)}`
+                }
+              }
+              testsRun = ran
             }
           }
         }
@@ -380,9 +455,11 @@ function main() {
       }
 
       const seconds = ((Date.now() - started) / 1000).toFixed(1)
-      results.push({ ...entry, outcome, detail, seconds })
+      const covers = covering.get(entry.id).length
+      results.push({ ...entry, outcome, detail, seconds, covering: covers, testsRun })
       console.log(
-        `${entry.id.padEnd(28)} ${outcome.padEnd(9)} ${entry.expected.padEnd(9)} ${seconds}s`
+        `${entry.id.padEnd(28)} ${outcome.padEnd(9)} ${entry.expected.padEnd(9)} ` +
+          `${String(covers).padStart(4)} test(s)  ${seconds}s`
       )
       if (detail) console.log(`  ${detail.replace(/\n/g, '\n  ')}`)
     }

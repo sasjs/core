@@ -33,7 +33,6 @@ import { applyMutation, classify, readTestOutcome, summarise } from './lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(HERE, '..')
-const COMMAND_TIMEOUT = 10 * 60 * 1000
 
 function usage() {
   console.log(`Usage: node mutation/run.mjs [options]
@@ -156,6 +155,18 @@ function readReport(path) {
   }
 }
 
+// A report left behind by an earlier command would otherwise be read as this
+// run's result, and a stale failure classifies as a kill - a false negative in
+// the one measurement this tool exists to make.  Delete it first, then require
+// the run to have written a fresh one.
+function runTest(sasjs, { workDir, testName, targetName }) {
+  const reportPath = join(workDir, 'sasjsresults', 'testResults.json')
+  rmSync(reportPath, { force: true })
+  const result = sasjs(['test', testName, '-t', targetName])
+  const report = readReport(reportPath)
+  return { result, report, outcome: report ? readTestOutcome(report) : null }
+}
+
 function prepareProject({ config, target, workDir, appLoc }) {
   // copy the whole working tree apart from build output, so the temp project is
   // exactly what a developer would compile - the test init and term programs,
@@ -235,14 +246,12 @@ function main() {
     if (!deploy.ok) throw new Error(failure('baseline deploy', deploy))
 
     for (const testName of testNames) {
-      const test = sasjs(['test', testName, '-t', targetName])
-      const report = readReport(join(workDir, 'sasjsresults', 'testResults.json'))
-      const outcome = report ? readTestOutcome(report) : { completed: false, passed: false }
-      if (!test.ok || !outcome.passed) {
+      const { result, outcome } = runTest(sasjs, { workDir, testName, targetName })
+      if (!result.ok || !outcome || !outcome.passed) {
         throw new Error(
           `baseline test ${testName} did not pass - fix the test before mutating\n${failure(
             'test',
-            test
+            result
           )}`
         )
       }
@@ -279,12 +288,19 @@ function main() {
               outcome = classify('deploy')
               detail = tail(deploy.output, 8)
             } else {
-              const test = sasjs(['test', entry.test, '-t', targetName])
-              const report = readReport(join(workDir, 'sasjsresults', 'testResults.json'))
-              const testOutcome = report ? readTestOutcome(report) : null
+              const { result, report, outcome: testOutcome } = runTest(sasjs, {
+                workDir,
+                testName: entry.test,
+                targetName
+              })
               if (!testOutcome || !testOutcome.completed) {
                 outcome = classify('execute')
-                detail = `the test produced no result\n${tail(test.output, 6)}`
+                detail = `the test produced no result\n${tail(result.output, 6)}`
+              } else if (testOutcome.passed && !result.ok) {
+                // a non-zero exit with a clean report means the two disagree, so
+                // the run is not evidence that the test passed
+                outcome = classify('execute')
+                detail = `the CLI exited ${result.status} but the report shows no failed assertion`
               } else {
                 outcome = classify('test', testOutcome.passed)
                 if (testOutcome.failed) detail = failedAssertions(report)

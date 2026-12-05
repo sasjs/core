@@ -19,12 +19,13 @@
 
   The DATASTEP engine is used to handle special SAS missing numerics, and
   can also convert entire datasets to formatted values.  Output JSON is always
-  in UTF-8.  With ENGINE=DATASTEP, the serialized value including JSON quotes
-  must fit within 32767 bytes.  This permits up to 32765 bytes of unescaped
-  content; quotes, backslashes and control characters expand when escaped and
-  reduce the available space.  Values exceeding the limit fail and set SYSCC
-  to 1012.  A variable may be declared with length 32767 when its actual values
-  fit after escaping.
+  in UTF-8.  With ENGINE=DATASTEP, the intermediate character buffer is sized
+  from the input column length and is capped at 32767 bytes.  JSON quotes,
+  backslashes and control characters expand when escaped.  A value whose
+  serialized form exceeds its buffer may be truncated, producing invalid JSON.
+  Increasing the input column length can provide more buffer space, up to the
+  SAS limit.  Even with the maximum buffer, the serialized value including its
+  two surrounding quotes cannot exceed 32767 bytes.
 
   Usage:
 
@@ -81,7 +82,7 @@
   ,showmeta=N
   ,maxobs=MAX
 )/*/STORE SOURCE*/;
-%local tempds colinfo fmtds i j hex jsonoverflow numcols numobs stmt_obs
+%local tempds colinfo fmtds i j hex numcols numobs stmt_obs
   lastobs optval tmpds1 tmpds2 tmpds3 tmpds4;
 %let numcols=0;
 %if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;);
@@ -157,7 +158,7 @@
     call symputx(cats('label',_n_),coalescec(label,name),'l');
     /* overwritten when fmt=Y and a custom format exists in catalog */
     if typelong='num' then call symputx(cats('fmtlen',_n_),200,'l');
-    else call symputx(cats('fmtlen',_n_),min(32767,length*6+2),'l');
+    else call symputx(cats('fmtlen',_n_),min(32767,ceil((length+10)*1.5)),'l');
   run;
 
   %let tempds=%substr(_%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32);
@@ -244,7 +245,7 @@
         call symputx(
           cats('fmtlen',_n_),
           /* vars need extra padding due to JSON escaping of special chars */
-          min(32767,max(length,maxw)*6+2)
+          min(32767,ceil((max(length,maxw)+10)*1.5))
           ,'l'
         );
       run;
@@ -301,7 +302,6 @@
     %end;
       other = [best.];
 
-    %let jsonoverflow=0;
     data &tempds;
       attrib _all_ label='';
       %do i=1 %to &numcols;
@@ -320,23 +320,9 @@
       format _numeric_ bart.;
     %do i=1 %to &numcols;
       %if &&typelong&i=char or &fmt=Y %then %do;
-        /* Reserve two bytes for the JSON quotes, even for plain text. */
-        if lengthn(&&name&i)+2 > &&fmtlen&i then do;
-          putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
-          call symputx('jsonoverflow',1,'l');
-          stop;
-        end;
-        if prxmatch('/[\x00-\x1F"\\]/',&&name&i) then do;
-          /* The encoded string must fit before writing any substitutions. */
-          if lengthn(&&name&i)
-            +2+5*countc(&&name&i,
-              '000102030405060708090A0B0C0D0E0F'x!!
-              '101112131415161718191A1B1C1D1E1F'x)
-            +countc(&&name&i,'"\') > &&fmtlen&i then do;
-            putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
-            call symputx('jsonoverflow',1,'l');
-            stop;
-          end;
+        if findc(&&name&i,'"\'!!
+          '000102030405060708090A0B0C0D0E0F'x!!
+          '101112131415161718191A1B1C1D1E1F'x) then do;
           &&name&i=prxchange('s/\\/\\\\/',-1,&&name&i);
           &&name&i=prxchange('s/"/\\"/',-1,&&name&i);
           %do j=0 %to 31;
@@ -350,15 +336,6 @@
       %end;
     %end;
     run;
-
-    %if &jsonoverflow %then %do;
-      /* PROC DATASETS can delete WORK members in syntax-check mode. */
-      proc datasets lib=work nolist nowarn;
-        delete &colinfo &tempds;
-      quit;
-      %let syscc=%sysfunc(max(&syscc,1012));
-      %return;
-    %end;
 
     filename _sjs3 temp lrecl=131068 ;
     data _null_;

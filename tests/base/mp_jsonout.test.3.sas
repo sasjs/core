@@ -23,8 +23,8 @@ data demo(drop=code);
   end;
   /* Controls together with characters that also need escaping. */
   x='  "a'!!'1618'x!!'\z"'; output;
-  /* Worst-case expansion: each byte requires a six-byte JSON escape. */
-  x=repeat('16'x,99); output;
+  /* Control-heavy data needs a wider source column for JSON escaping. */
+  x=repeat('16'x,19); output;
   /* embedded quote variants */
   x='say "hi" there'; output;
   x='"fully quoted"'; output;

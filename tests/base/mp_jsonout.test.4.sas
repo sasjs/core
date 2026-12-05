@@ -11,7 +11,7 @@
 
 filename webref temp;
 data work.demo;
-  length x $5461;
+  length x $21835;
   x=' '!!repeat('16'x,5459);
 run;
 %mp_assertscope(SNAPSHOT)

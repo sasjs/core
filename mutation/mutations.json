@@ -71,5 +71,78 @@
     "find": "%if &nvars>0 %then %do;",
     "replace": "%if &nvars>=0 %then %do;",
     "note": "Equivalent mutant: with zero columns the loop has nothing to iterate over either way, so no test can tell the two apart."
+  },
+  {
+    "id": "getkeyvalue-where-bypass",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "The key filter is dropped, so the first row is returned for any key",
+    "find": "open(&libds(where=(key=\"&key\")))",
+    "replace": "open(&libds)"
+  },
+  {
+    "id": "getkeyvalue-libds-ignored",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "The libds parameter is ignored and the default dataset is always read",
+    "find": "open(&libds(where",
+    "replace": "open(work.mp_setkeyvalue(where"
+  },
+  {
+    "id": "getkeyvalue-char-returns-numeric",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "A character key returns the numeric column",
+    "find": "  &valc",
+    "replace": "  &valn"
+  },
+  {
+    "id": "getkeyvalue-numeric-returns-char",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "A numeric key returns the character column",
+    "find": "  &valn",
+    "replace": "  &valc"
+  },
+  {
+    "id": "getkeyvalue-handle-leak",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "The dataset is left open after the read",
+    "find": "%let rc = %sysfunc(close(&dsid));",
+    "replace": "%let rc = 0;"
+  },
+  {
+    "id": "getkeyvalue-missing-key-value",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "A key that is not found returns a placeholder instead of nothing",
+    "find": "%put %str(ERR)OR: Unable to find key &key in ds &libds;",
+    "replace": "%do;%put %str(ERR)OR: Unable to find key &key in ds &libds;NOTFOUND%end;"
+  },
+  {
+    "id": "getkeyvalue-scope-leak",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "killed",
+    "description": "rc is no longer local, so a caller variable of that name is overwritten",
+    "find": "%local ds dsid key valc valn type rc;",
+    "replace": "%local ds dsid key valc valn type;"
+  },
+  {
+    "id": "getkeyvalue-unused-local",
+    "macro": "mf_getkeyvalue",
+    "test": "mf_getkeyvalue",
+    "expected": "survived",
+    "description": "The ds variable loses its local declaration",
+    "find": "%local ds dsid key valc valn type rc;",
+    "replace": "%local dsid key valc valn type rc;",
+    "note": "Equivalent mutant: ds is declared but never assigned or read, so removing the declaration cannot change behaviour."
   }
 ]

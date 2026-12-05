@@ -19,9 +19,12 @@
 
   The DATASTEP engine is used to handle special SAS missing numerics, and
   can also convert entire datasets to formatted values.  Output JSON is always
-  in UTF-8.  With ENGINE=DATASTEP, a character value that requires more than
-  32767 bytes after JSON escaping fails and sets SYSCC to 1012. The output may
-  contain incomplete JSON; callers must handle failure explicitly.
+  in UTF-8.  With ENGINE=DATASTEP, the serialized value including JSON quotes
+  must fit within 32767 bytes.  This permits up to 32765 bytes of unescaped
+  content; quotes, backslashes and control characters expand when escaped and
+  reduce the available space.  Values exceeding this limit may be truncated
+  and produce invalid JSON.  A variable may be declared with length 32767 when
+  its actual values fit after escaping.
 
   Usage:
 
@@ -78,7 +81,7 @@
   ,showmeta=N
   ,maxobs=MAX
 )/*/STORE SOURCE*/;
-%local tempds colinfo fmtds i j hex jsonoverflow numcols numobs stmt_obs
+%local tempds colinfo fmtds i j hex numcols numobs stmt_obs
   lastobs optval tmpds1 tmpds2 tmpds3 tmpds4;
 %let numcols=0;
 %if &maxobs ne MAX %then %let stmt_obs=%str(if _n_>&maxobs then stop;);
@@ -298,7 +301,6 @@
     %end;
       other = [best.];
 
-    %let jsonoverflow=0;
     data &tempds;
       attrib _all_ label='';
       %do i=1 %to &numcols;
@@ -317,23 +319,7 @@
       format _numeric_ bart.;
     %do i=1 %to &numcols;
       %if &&typelong&i=char or &fmt=Y %then %do;
-        /* Reserve two bytes for the JSON quotes, even for plain text. */
-        if lengthn(&&name&i)+2 > &&fmtlen&i then do;
-          putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
-          call symputx('jsonoverflow',1,'l');
-          stop;
-        end;
         if prxmatch('/[\x00-\x1F"\\]/',&&name&i) then do;
-          /* The encoded string must fit before writing any substitutions. */
-          if lengthn(&&name&i)
-            +2+5*countc(&&name&i,
-              '000102030405060708090A0B0C0D0E0F'x!!
-              '101112131415161718191A1B1C1D1E1F'x)
-            +countc(&&name&i,'"\') > &&fmtlen&i then do;
-            putlog 'ERR' 'OR: MP_JSONOUT: Escaped value exceeds SAS limit.';
-            call symputx('jsonoverflow',1,'l');
-            stop;
-          end;
           &&name&i=prxchange('s/\\/\\\\/',-1,&&name&i);
           &&name&i=prxchange('s/"/\\"/',-1,&&name&i);
           %do j=0 %to 31;
@@ -347,15 +333,6 @@
       %end;
     %end;
     run;
-
-    %if &jsonoverflow %then %do;
-      /* PROC DATASETS can delete WORK members in syntax-check mode. */
-      proc datasets lib=work nolist nowarn;
-        delete &colinfo &tempds;
-      quit;
-      %let syscc=%sysfunc(max(&syscc,1012));
-      %return;
-    %end;
 
     filename _sjs3 temp lrecl=131068 ;
     data _null_;

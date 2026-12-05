@@ -39,6 +39,13 @@ jobs:
       - name: Check release attestation wiring
         run: node --test .github/scripts/attestation-workflow.test.mjs
 
+      # The mutation definitions point at exact text in the macros, so they go
+      # stale whenever a macro is edited.  This only checks the harness logic
+      # and that every definition still matches its macro exactly once; no SAS
+      # server is involved.
+      - name: Check the mutation harness
+        run: node --test mutation/lib.test.mjs
+
       - name: Install dependencies
         run: npm ci
 

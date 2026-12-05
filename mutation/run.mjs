@@ -1,0 +1,382 @@
+#!/usr/bin/env node
+/**
+  @file mutation/run.mjs
+  @brief Runs the reviewed mutations against a real SAS environment
+  @details For each definition the runner copies the macro folders into a
+    temporary project, applies one exact-pattern change, compiles and builds,
+    checks that the changed text really reached the compiled output, deploys to
+    an isolated app location and runs the named test.  A test that fails means
+    the mutation was killed; a test that passes means it survived.
+
+    Nothing is written to the working tree: the source under mutation always
+    lives in the temporary copy.  See mutation/README.md for the safety rules
+    and for how to read the report.
+
+**/
+
+import { spawnSync } from 'node:child_process'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { applyMutation, classify, readTestOutcome, summarise } from './lib.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const REPO = resolve(HERE, '..')
+const COMMAND_TIMEOUT = 10 * 60 * 1000
+
+function usage() {
+  console.log(`Usage: node mutation/run.mjs [options]
+
+  --target <name>        sasjsconfig target to borrow server settings from
+  --definitions <file>   mutation definitions (default mutation/mutations.json)
+  --app-loc <path>       isolated app location to deploy to
+                         (default <target appLoc>-mutation)
+  --cli <file>           path to @sasjs/cli build/index.js (default: the copy in
+                         this repo if installed, otherwise npx @sasjs/cli)
+  --only <id[,id]>       run a subset of the definitions
+  --report <file>        write the JSON report to a file
+  --keep                 keep the temporary project for inspection
+  --timeout <seconds>    per command timeout (default 600)
+
+The target must already be authenticated: run
+  sasjs auth login -t <name>
+from the repository root, or provide SAS_USERNAME and SAS_PASSWORD.`)
+}
+
+function parseArgs(argv) {
+  const args = { keep: false, timeout: 600 }
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    const next = () => {
+      const value = argv[++i]
+      if (value === undefined) throw new Error(`${arg} needs a value`)
+      return value
+    }
+    switch (arg) {
+      case '--target':
+        args.target = next()
+        break
+      case '--definitions':
+        args.definitions = next()
+        break
+      case '--app-loc':
+        args.appLoc = next()
+        break
+      case '--cli':
+        args.cli = next()
+        break
+      case '--only':
+        args.only = next()
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+        break
+      case '--report':
+        args.report = next()
+        break
+      case '--timeout':
+        args.timeout = Number(next())
+        break
+      case '--keep':
+        args.keep = true
+        break
+      case '--help':
+      case '-h':
+        usage()
+        process.exit(0)
+        break
+      default:
+        throw new Error(`unknown argument ${arg}`)
+    }
+  }
+  return args
+}
+
+function loadTarget(configPath, name) {
+  const config = JSON.parse(readFileSync(configPath, 'utf8'))
+  const wanted = name ?? config.defaultTarget ?? 'server'
+  const target = (config.targets ?? []).find((entry) => entry.name === wanted)
+  if (!target) throw new Error(`target ${wanted} is not in sasjs/sasjsconfig.json`)
+  return { config, target, name: wanted }
+}
+
+function commandHeader(args) {
+  return ['sasjs', ...args].join(' ')
+}
+
+function runSasjs(args, { workDir, env, cli, timeout }) {
+  const command = cli
+    ? [process.execPath, cli, ...args]
+    : ['npx', '--yes', '@sasjs/cli@latest', ...args]
+
+  const result = spawnSync(command[0], command.slice(1), {
+    cwd: workDir,
+    env,
+    encoding: 'utf8',
+    timeout
+  })
+
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
+  return {
+    ok: result.status === 0 && !result.error,
+    status: result.status,
+    output,
+    error: result.error
+  }
+}
+
+function tail(text, lines = 30) {
+  return text.trimEnd().split('\n').slice(-lines).join('\n')
+}
+
+function failure(step, result) {
+  const detail = result.error ? String(result.error.message ?? result.error) : ''
+  return `${step} failed (exit ${result.status})${
+    detail ? `: ${detail}` : ''
+  }\n${tail(result.output)}`
+}
+
+function readReport(path) {
+  if (!existsSync(path)) return null
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function prepareProject({ config, target, workDir, appLoc }) {
+  // copy the whole working tree apart from build output, so the temp project is
+  // exactly what a developer would compile - including the test init and term
+  // programs and any folder the target names
+  const skip = new Set(['node_modules', '.git', 'sasjsbuild', 'sasjsresults'])
+  for (const entry of readdirSync(REPO)) {
+    if (skip.has(entry)) continue
+    cpSync(join(REPO, entry), join(workDir, entry), { recursive: true })
+  }
+
+  // credentials: sasjs keeps the token in .env.<target> in the project root
+  for (const entry of readdirSync(REPO)) {
+    if (entry.startsWith('.env')) cpSync(join(REPO, entry), join(workDir, entry))
+  }
+
+  const scoped = {
+    ...config,
+    defaultTarget: target.name,
+    targets: [{ ...target, appLoc }]
+  }
+  mkdirSync(join(workDir, 'sasjs'), { recursive: true })
+  writeFileSync(join(workDir, 'sasjs', 'sasjsconfig.json'), JSON.stringify(scoped, null, 2))
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2))
+  const configPath = join(REPO, 'sasjs', 'sasjsconfig.json')
+  const { config, target, name: targetName } = loadTarget(configPath, args.target)
+
+  const definitions = JSON.parse(
+    readFileSync(args.definitions ?? join(HERE, 'mutations.json'), 'utf8')
+  )
+  const selected = args.only
+    ? definitions.filter((entry) => args.only.includes(entry.id))
+    : definitions
+
+  if (selected.length === 0) throw new Error('no mutation definitions selected')
+  if (args.only) {
+    const missing = args.only.filter((id) => !selected.some((entry) => entry.id === id))
+    if (missing.length) throw new Error(`unknown mutation id(s): ${missing.join(', ')}`)
+  }
+
+  // the runner deploys to a throwaway location: never over the target's own one
+  const appLoc = args.appLoc ?? `${target.appLoc}-mutation`
+  if (appLoc === target.appLoc) {
+    throw new Error(
+      `refusing to run: the mutation app location is the target's own (${appLoc})`
+    )
+  }
+  if (!target.serverUrl) {
+    throw new Error(`target ${targetName} has no serverUrl`)
+  }
+
+  const cli = args.cli ?? (existsSync(join(REPO, 'node_modules', '@sasjs', 'cli'))
+    ? join(REPO, 'node_modules', '@sasjs', 'cli', 'build', 'index.js')
+    : null)
+  const timecap = args.timeout * 1000
+  const workDir = mkdtempSync(join(tmpdir(), 'sasjs-core-mutation-'))
+
+  prepareProject({ config, target, workDir, appLoc })
+
+  const env = { ...process.env, macroCorePath: workDir }
+  const sasjs = (argv) => runSasjs(argv, { workDir, env, cli, timeout: timecap })
+
+  console.log(`target:      ${targetName} (${target.serverUrl})`)
+  console.log(`appLoc:      ${appLoc}`)
+  console.log(`project:     ${workDir}`)
+  console.log(`definitions: ${selected.length}`)
+  if (!cli) console.log('cli:         npx @sasjs/cli@latest')
+  console.log('')
+
+  const results = []
+
+  try {
+    // a passing baseline first: without it nothing below means anything
+    const testNames = [...new Set(selected.map((entry) => entry.test))]
+    console.log('baseline (unmutated)')
+    const build = sasjs(['cb', '-t', targetName])
+    if (!build.ok) throw new Error(failure('baseline build', build))
+    const deploy = sasjs(['deploy', '-t', targetName])
+    if (!deploy.ok) throw new Error(failure('baseline deploy', deploy))
+
+    for (const testName of testNames) {
+      const test = sasjs(['test', testName, '-t', targetName])
+      const report = readReport(join(workDir, 'sasjsresults', 'testResults.json'))
+      const outcome = report ? readTestOutcome(report) : { completed: false, passed: false }
+      if (!test.ok || !outcome.passed) {
+        throw new Error(
+          `baseline test ${testName} did not pass - fix the test before mutating\n${failure(
+            'test',
+            test
+          )}`
+        )
+      }
+      console.log(`  ${testName}: pass`)
+    }
+    console.log('')
+
+    for (const entry of selected) {
+      const started = Date.now()
+      const sourcePath = join(workDir, entry.macroPath ?? `base/${entry.macro}.sas`)
+      const pristine = readFileSync(join(REPO, entry.macroPath ?? `base/${entry.macro}.sas`), 'utf8')
+
+      let outcome
+      let detail = ''
+
+      try {
+        const mutated = applyMutation(pristine, entry)
+        writeFileSync(sourcePath, mutated)
+
+        const build = sasjs(['cb', '-t', targetName])
+        if (!build.ok) {
+          outcome = classify('build')
+          detail = tail(build.output, 8)
+        } else {
+          // prove the change reached the compiled output before trusting a result
+          const builtPath = join(workDir, 'sasjsbuild', `${targetName}.sas`)
+          const built = existsSync(builtPath) ? readFileSync(builtPath, 'utf8') : ''
+          if (!built.includes(entry.replace)) {
+            outcome = classify('verify')
+            detail = `mutated text absent from ${targetName}.sas`
+          } else {
+            const deploy = sasjs(['deploy', '-t', targetName])
+            if (!deploy.ok) {
+              outcome = classify('deploy')
+              detail = tail(deploy.output, 8)
+            } else {
+              const test = sasjs(['test', entry.test, '-t', targetName])
+              const report = readReport(join(workDir, 'sasjsresults', 'testResults.json'))
+              const testOutcome = report ? readTestOutcome(report) : null
+              if (!testOutcome || !testOutcome.completed) {
+                outcome = classify('execute')
+                detail = `the test produced no result\n${tail(test.output, 6)}`
+              } else {
+                outcome = classify('test', testOutcome.passed)
+                if (testOutcome.failed) detail = failedAssertions(report)
+              }
+            }
+          }
+        }
+
+        // always put the file back so one mutation cannot leak into the next
+        writeFileSync(sourcePath, pristine)
+      } catch (err) {
+        outcome = 'invalid'
+        detail = err.message
+      }
+
+      const seconds = ((Date.now() - started) / 1000).toFixed(1)
+      results.push({ ...entry, outcome, detail, seconds })
+      console.log(
+        `${entry.id.padEnd(28)} ${outcome.padEnd(9)} ${entry.expected.padEnd(9)} ${seconds}s`
+      )
+      if (detail) console.log(`  ${detail.replace(/\n/g, '\n  ')}`)
+    }
+  } finally {
+    if (args.keep) {
+      console.log(`\nkept: ${workDir}`)
+    } else {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  }
+
+  const { counts, unexpected } = summarise(results)
+  console.log('')
+  console.log(
+    `killed ${counts.killed}, survived ${counts.survived}, invalid ${counts.invalid}, error ${counts.error}`
+  )
+
+  if (unexpected.length) {
+    console.log(`outcomes that differ from the reviewed expectation: ${unexpected.join(', ')}`)
+  } else {
+    console.log('every outcome matches the reviewed expectation')
+  }
+
+  if (args.report) {
+    writeFileSync(
+      args.report,
+      JSON.stringify(
+        {
+          target: targetName,
+          serverUrl: target.serverUrl,
+          appLoc,
+          finishedAt: new Date().toISOString(),
+          counts,
+          unexpected,
+          results
+        },
+        null,
+        2
+      )
+    )
+    console.log(`report: ${args.report}`)
+  }
+
+  process.exitCode = unexpected.length || counts.invalid || counts.error ? 1 : 0
+}
+
+function failedAssertions(report) {
+  const descriptions = []
+  for (const testTarget of report.sasjs_test_meta ?? []) {
+    for (const test of testTarget.results ?? []) {
+      const rows = Array.isArray(test.result) ? test.result : []
+      for (const row of rows) {
+        if (String(row.TEST_RESULT ?? '').toUpperCase() === 'FAIL') {
+          descriptions.push(row.TEST_DESCRIPTION ?? 'unnamed assertion')
+        }
+      }
+      if (!rows.length && String(test.result ?? '').toUpperCase() === 'FAIL') {
+        descriptions.push('a test that failed without assertion rows')
+      }
+    }
+  }
+  return descriptions.length
+    ? `failed: ${descriptions.join('; ')}`
+    : 'the test failed without naming an assertion'
+}
+
+try {
+  main()
+} catch (err) {
+  console.error(`\nERROR: ${err.message}`)
+  process.exitCode = 2
+}

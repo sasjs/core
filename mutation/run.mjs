@@ -369,12 +369,14 @@ function main() {
             }
           }
         }
-
-        // always put the file back so one mutation cannot leak into the next
-        writeFileSync(sourcePath, pristine)
       } catch (err) {
         outcome = 'invalid'
         detail = err.message
+      } finally {
+        // put the file back on every path, including a throw, so one mutation
+        // cannot leak into the next; a failed restore propagates, because the
+        // temporary project can no longer be trusted
+        writeFileSync(sourcePath, pristine)
       }
 
       const seconds = ((Date.now() - started) / 1000).toFixed(1)

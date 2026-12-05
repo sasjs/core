@@ -334,7 +334,7 @@ function main() {
       const tests = testsContaining(programs, `%macro ${entry.macro}(`)
       if (!tests.includes(entry.test)) {
         throw new Error(
-          `definition ${entry.id} names test ${entry.test}, but that test's compiled program does not contain the text the mutation changes. Tests that do: ${
+          `definition ${entry.id} names test ${entry.test}, but that test's compiled program does not contain the definition of ${entry.macro}, so the test does not execute the macro. Tests that do: ${
             tests.join(', ') || 'none'
           }`
         )

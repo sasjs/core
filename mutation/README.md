@@ -2,7 +2,7 @@
 
 This folder holds a small, reviewed mutation harness for `@sasjs/core` tests. It exists to answer one question per test suite: would the suite notice if the macro's behaviour changed? A test that runs and passes proves less than it appears to, so we deliberately break a macro in one reviewed place and see whether the test goes red.
 
-It is not a general-purpose mutation engine, it does not run in CI (CI has no SAS server), and it is not a gate. It is a manual tool for finding missing assertions.
+It is not a general-purpose mutation engine and it is not a gate. The mutations themselves never run in CI (CI has no SAS server), so this is a manual tool for finding missing assertions; what CI does run is the unit tests for the harness logic and the check that every definition still matches its macro, neither of which needs a server.
 
 ## What a mutation is
 
@@ -75,6 +75,7 @@ node mutation/run.mjs --report /tmp/mutation.json      # machine readable copy
 - The isolated app location is left deployed. It contains mutated code, so treat it as scratch: point `--app-loc` at a location you are willing to overwrite.
 - A CLI timeout does not prove the remote SAS work has stopped. Investigate an uncertain run before drawing conclusions from it.
 - Keep credentials in `.env.<target>` (git ignored) or in environment variables. Never put them in a definition or a report.
+- `--keep` retains the temporary project, which is a copy of the working tree and therefore includes `.env.<target>` and the token it holds. Delete the kept directory as soon as you are done inspecting it.
 
 ## What the tests here cover
 

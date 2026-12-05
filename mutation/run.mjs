@@ -110,10 +110,6 @@ function loadTarget(configPath, name) {
   return { config, target, name: wanted }
 }
 
-function commandHeader(args) {
-  return ['sasjs', ...args].join(' ')
-}
-
 function runSasjs(args, { workDir, env, cli, timeout }) {
   const command = cli
     ? [process.execPath, cli, ...args]
@@ -326,6 +322,9 @@ function main() {
   } finally {
     if (args.keep) {
       console.log(`\nkept: ${workDir}`)
+      console.log(
+        'the kept project is a copy of the working tree, so it holds any .env file - delete it when you are done'
+      )
     } else {
       rmSync(workDir, { recursive: true, force: true })
     }

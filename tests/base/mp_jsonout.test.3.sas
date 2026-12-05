@@ -23,6 +23,9 @@ data demo(drop=code);
   end;
   /* Controls together with characters that also need escaping. */
   x='  "a'!!'1618'x!!'\z"'; output;
+  /* Exercise both gated control groups in the same value. */
+  x='\"'!!'090A0D001618031F'x!!'"\'; output;
+  x='a'!!'0016031F'x!!'z'; output;
   /* Control-heavy data needs a wider source column for JSON escaping. */
   x=repeat('16'x,19); output;
   /* embedded quote variants */

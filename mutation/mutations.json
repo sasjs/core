@@ -297,5 +297,81 @@
     "description": "The loop counter is no longer local, so a caller variable of that name is overwritten",
     "find": "%local dsid nvars rc outcnt x;",
     "replace": "%local dsid nvars rc outcnt;"
+  },
+  {
+    "id": "isint-lone-minus",
+    "macro": "mf_isint",
+    "test": "mf_isint",
+    "expected": "killed",
+    "description": "A lone minus is accepted because the digit requirement is removed",
+    "find": "  %if %length(%superq(arg))=1 %then %do;\n    %if \"%superq(arg)\"=\"-\" %then %do;0%return;%end;\n  %end;",
+    "replace": "  /* lone minus guard removed */"
+  },
+  {
+    "id": "getvarlen-missing-nonblank",
+    "macro": "mf_getvarlen",
+    "test": "mf_getvarlen",
+    "expected": "killed",
+    "description": "A missing variable returns X instead of a blank",
+    "find": "%let vlen = %str( );",
+    "replace": "%let vlen = X;",
+    "note": "The missing variable result is a blank character assertion detects this change."
+  },
+  {
+    "id": "getvarlen-handle-leak",
+    "macro": "mf_getvarlen",
+    "test": "mf_getvarlen",
+    "expected": "killed",
+    "description": "The opened dataset handle is not closed",
+    "find": "%let rc = %sysfunc(close(&dsid));",
+    "replace": "%let rc = 0;",
+    "note": "The dataset release assertions detect the open handle by requiring a successful rename."
+  },
+  {
+    "id": "getvartype-missing-nonblank",
+    "macro": "mf_getvartype",
+    "test": "mf_getvartype",
+    "expected": "killed",
+    "description": "A missing variable returns X instead of a blank",
+    "find": "%let vtype = %str( );",
+    "replace": "%let vtype = X;",
+    "note": "The missing variable result is a blank character assertion detects this change."
+  },
+  {
+    "id": "getvartype-handle-leak",
+    "macro": "mf_getvartype",
+    "test": "mf_getvartype",
+    "expected": "killed",
+    "description": "The opened dataset handle is not closed",
+    "find": "%let rc = %sysfunc(close(&dsid));",
+    "replace": "%let rc = 0;",
+    "note": "The dataset release assertions detect the open handle by requiring a successful rename."
+  },
+  {
+    "id": "prevobs-eviction-disabled",
+    "macro": "mp_prevobs",
+    "test": "mp_prevobs",
+    "expected": "killed",
+    "description": "History eviction never runs; the evicted observation must not be fetchable",
+    "find": "if &prefix._key>&history+1 then",
+    "replace": "if 0 and &prefix._key>&history+1 then"
+  },
+  {
+    "id": "prevobs-eviction-wrong-key",
+    "macro": "mp_prevobs",
+    "test": "mp_prevobs",
+    "expected": "killed",
+    "description": "Eviction removes the oldest retained observation instead of the expired one",
+    "find": "&prefix._HASH.remove(key: &prefix._KEY - &history - 1);",
+    "replace": "&prefix._HASH.remove(key: &prefix._KEY - &history);"
+  },
+  {
+    "id": "prevobs-history-two-unbounded",
+    "macro": "mp_prevobs",
+    "test": "mp_prevobs",
+    "expected": "killed",
+    "description": "History eviction is disabled for history=2; the evicted observation must not be fetchable",
+    "find": "%if &history>0 %then %do;",
+    "replace": "%if &history>2 %then %do;"
   }
 ]

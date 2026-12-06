@@ -1893,9 +1893,10 @@ Usage:
 %mend mf_isdir;
 /**
   @file
-  @brief Returns 1 if the variable contains only digits 0-9, else 0
-  @details Note that numerics containing any punctuation (including decimals
-    or exponents) will be flagged zero.
+  @brief Returns 1 for digits 0-9 with an optional leading minus, else 0
+  @details At least one digit is required. An empty argument or a minus sign
+    alone returns 0. Decimals, exponents and other punctuation return 0.
+    Normal SAS macro argument whitespace handling applies.
 
   If you'd like support for this, then do raise an issue (or even better, a
   pull request!)
@@ -1916,6 +1917,11 @@ Usage:
 
   /* blank val is not an integer */
   %if "&arg"="" %then %do;0%return;%end;
+
+  /* a minus without digits is not an integer */
+  %if %length(%superq(arg))=1 %then %do;
+    %if "%superq(arg)"="-" %then %do;0%return;%end;
+  %end;
 
   /* remove minus sign if exists */
   %local val;

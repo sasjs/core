@@ -5,7 +5,7 @@
   Returns a vartype-specific missing value if no row is returned. Character
   results are macro-quoted to prevent macro triggers from being executed.
   Use %unquote when trusted returned text must be interpreted as SAS or macro
-  syntax. Character results previously returned unquoted.
+  syntax.
 
   @details Be sure to <code>%quote()</code> your where clause.  Example usage:
 

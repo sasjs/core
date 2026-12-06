@@ -2,7 +2,10 @@
   @file
   @brief Retrieves a value from a dataset. Returned value is fetched from the
   'fetchobs=' record (row 1 by default), after applying the optional filter.
-  Returns a vartype-specific missing value if no row is returned.
+  Returns a vartype-specific missing value if no row is returned. Character
+  results are macro-quoted to prevent macro triggers from being executed.
+  Use %unquote when trusted returned text must be interpreted as SAS or macro
+  syntax.
 
   @details Be sure to <code>%quote()</code> your where clause.  Example usage:
 
@@ -58,7 +61,7 @@
       %let syscc = %sysfunc(max(&syscc,&rc));
     %end;
     %else %do;
-      %let result = %sysfunc(
+      %let result = %qsysfunc(
                       getvar&vartype(
                         &dsid
                         ,%sysfunc(varnum(&dsid,&variable))
@@ -67,7 +70,12 @@
     %end;
     %let rc = %sysfunc(close(&dsid));
 
-    %trim(&result)
+    %if &vartype=C %then %do;
+      %qtrim(%superq(result))
+    %end;
+    %else %do;
+      %trim(%unquote(%superq(result)))
+    %end;
 
   %end;
   %else %do;

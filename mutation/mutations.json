@@ -373,5 +373,65 @@
     "description": "History eviction is disabled for history=2; the evicted observation must not be fetchable",
     "find": "%if &history>0 %then %do;",
     "replace": "%if &history>2 %then %do;"
+  },
+  {
+    "id": "getvalue-percent-result-unquoted",
+    "macro": "mf_getvalue",
+    "test": "mf_getvalue",
+    "expected": "killed",
+    "description": "Character results containing macro invocations are unquoted and can execute",
+    "find": "%qtrim(%superq(result))",
+    "replace": "%if %sysfunc(indexc(%superq(result),%qsysfunc(byte(37))))>0 %then %do;\n        %unquote(%qtrim(%superq(result)))\n      %end;\n      %else %do;\n        %qtrim(%superq(result))\n      %end;",
+    "note": "Returned macro syntax remains literal and is not executed checks the probe text, its length, and whether the probe ran."
+  },
+  {
+    "id": "getvalue-retains-character-padding",
+    "macro": "mf_getvalue",
+    "test": "mf_getvalue",
+    "expected": "killed",
+    "description": "Character results retain their fixed-width trailing padding",
+    "find": "%qtrim(%superq(result))",
+    "replace": "%superq(result)",
+    "note": "Character value case assertions and the literal macro syntax assertion check the returned macro length."
+  },
+  {
+    "id": "getvalue-filter-ignored",
+    "macro": "mf_getvalue",
+    "test": "mf_getvalue",
+    "expected": "killed",
+    "description": "The filter is ignored when opening the dataset",
+    "find": "open(&libds(where=(&filter)))",
+    "replace": "open(&libds)",
+    "note": "The default row of filtered data and 5th row of filtered data assertions require the filter."
+  },
+  {
+    "id": "getvalue-fetchobs-ignored",
+    "macro": "mf_getvalue",
+    "test": "mf_getvalue",
+    "expected": "killed",
+    "description": "The first observation is fetched regardless of fetchobs",
+    "find": "fetchobs(&dsid,&fetchobs)",
+    "replace": "fetchobs(&dsid,1)",
+    "note": "The specifically 10th row and 5th row of filtered data assertions require fetchobs."
+  },
+  {
+    "id": "getvalue-empty-numeric-zero",
+    "macro": "mf_getvalue",
+    "test": "mf_getvalue",
+    "expected": "killed",
+    "description": "A missing numeric observation returns zero instead of a missing value",
+    "find": "%if (&vartype eq N) %then %let result = .;",
+    "replace": "%if (&vartype eq N) %then %let result = 0;",
+    "note": "The empty filtered numeric data assertions require a numeric missing value."
+  },
+  {
+    "id": "getvalue-empty-character-nonblank",
+    "macro": "mf_getvalue",
+    "test": "mf_getvalue",
+    "expected": "killed",
+    "description": "A missing character observation returns X instead of an empty value",
+    "find": "%else %let result = ;",
+    "replace": "%else %let result = X;",
+    "note": "The empty filtered character data assertions require an empty value."
   }
 ]

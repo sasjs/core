@@ -22,22 +22,92 @@
   outds=work.test_results
 )
 
-%if %symexist(_sasjs_username) %then %do;
+/* Check the original session context before introducing test variables. */
+%macro getuser_context_test();
+  %local actual expected;
+  %let actual=%mf_getuser();
+  %if %symexist(SYS_COMPUTE_SESSION_OWNER) %then %do;
+    %let expected=%superq(SYS_COMPUTE_SESSION_OWNER);
+    %mp_assert(
+      iftrue=(%superq(actual)=%superq(expected)),
+      desc=Compute session owner is returned,
+      outds=work.test_results
+    )
+  %end;
+  %else %if %symexist(_sasjs_username) %then %do;
+    %let expected=%superq(_sasjs_username);
+    %mp_assert(
+      iftrue=(%superq(actual)=%superq(expected)),
+      desc=SASjs end user is returned when no compute owner exists,
+      outds=work.test_results
+    )
+    %if %superq(expected) ne &sysuserid %then %do;
+      %mp_assert(
+        iftrue=(%superq(actual) ne &sysuserid),
+        desc=Distinct SASjs end user is preferred over session account,
+        outds=work.test_results
+      )
+    %end;
+  %end;
+  %else %if %symexist(_metaperson) %then %do;
+    %if %length(%superq(_metaperson))=0 %then %let expected=&sysuserid;
+    %else %let expected=%scan(%superq(_metaperson),1,@);
+    %mp_assert(
+      iftrue=(%superq(actual)=%superq(expected)),
+      desc=Metadata user or session account is returned,
+      outds=work.test_results
+    )
+  %end;
+  %else %do;
+    %mp_assert(
+      iftrue=(%superq(actual)=&sysuserid),
+      desc=Session account is returned when no end user exists,
+      outds=work.test_results
+    )
+  %end;
+%mend getuser_context_test;
+
+%getuser_context_test()
+
+%macro getuser_sasjs_test();
+  %local _sasjs_username actual;
+  %let _sasjs_username=forged_getuser_test;
+  %let actual=%mf_getuser();
+  %if %symexist(SYS_COMPUTE_SESSION_OWNER) %then %do;
+    %mp_assert(
+      iftrue=(%superq(actual)=%superq(SYS_COMPUTE_SESSION_OWNER)),
+      desc=Compute owner takes precedence over supplied SASjs username,
+      outds=work.test_results
+    )
+  %end;
+  %else %do;
+    %mp_assert(
+      iftrue=(%superq(actual)=forged_getuser_test),
+      desc=SASjs username is used when no compute owner exists,
+      outds=work.test_results
+    )
+  %end;
+%mend getuser_sasjs_test;
+
+%getuser_sasjs_test()
+
+/* A writable owner on non-Viya tests lookup order, not owner integrity. */
+%macro getuser_simulated_owner_test();
+  %local SYS_COMPUTE_SESSION_OWNER _sasjs_username actual;
+  %let SYS_COMPUTE_SESSION_OWNER=simulated_owner;
+  %let _sasjs_username=forged_getuser_test;
+  %let actual=%mf_getuser();
   %mp_assert(
-    iftrue=(%mf_getuser()=&_sasjs_username),
-    desc=Checking that the SASjs end user is preferred over the session account,
+    iftrue=(%superq(actual)=simulated_owner),
+    desc=Visible compute owner takes precedence over SASjs username,
     outds=work.test_results
   )
-  %mp_assert(
-    iftrue=(%mf_getuser() ne &sysuserid),
-    desc=Checking that the session account is not reported as the user,
-    outds=work.test_results
-  )
-%end;
-%else %do;
-  %mp_assert(
-    iftrue=(%mf_getuser()=&sysuserid),
-    desc=Checking that the session account is reported with no end user present,
-    outds=work.test_results
-  )
-%end;
+%mend getuser_simulated_owner_test;
+
+%macro getuser_run_simulated_test();
+  %if not %symexist(SYS_COMPUTE_SESSION_OWNER) %then %do;
+    %getuser_simulated_owner_test()
+  %end;
+%mend getuser_run_simulated_test;
+
+%getuser_run_simulated_test()

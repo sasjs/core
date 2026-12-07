@@ -1,5 +1,5 @@
-# Regenerates all.sas from the source macros on any branch push, and commits it
-# back to that branch. `build.py` is pure stdlib Python, so this job needs no
+# Regenerates bundled macros from their sources on any branch push, and commits
+# them back to that branch. `build.py` is pure stdlib Python, so this job needs no
 # toolchain installed - the `npm i -g @sasjs/cli` it used to run was unused and
 # unpinned, which the scorecard's Pinned-Dependencies check counts.
 
@@ -33,6 +33,8 @@ jobs:
           python3 build.py
           git add all.sas
           git add viya/mv_createwebservice.sas
+          git add meta/mm_createwebservice.sas
+          git add server/ms_createwebservice.sas
           git diff --staged --quiet || \
             git commit -m "chore: updating all.sas"
           git push

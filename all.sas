@@ -5207,11 +5207,24 @@ run;
   @details This is actually a wrapper for mx_createwebservice.sas, remaining
   for legacy purposes.  For new apps, use mx_createwebservice.sas.
 
-
   <h4> SAS Macros </h4>
   @li mx_createwebservice.sas
 
+  @param [in,out] path= (HOME) The full folder path where the service will be
+    created
+  @param [in,out] name= (initService) Service name.  Avoid spaces.
+  @param [in] precode= () Space separated list of filerefs, pointing to the code
+    that needs to be attached to the beginning of the service (optional)
+  @param [in] code= (ft15f001) Space separated fileref(s) of the actual code to
+    be added
+  @param [in] desc= (This service was created by the mp_createwebservice macro)
+    The description of the service
+  @param [in] replace= (YES) Select YES to replace any existing service in that
+    location
+  @param [in] mdebug= (0) Set to 1 to show debug messages in the log
 
+  @version 9.2
+  @author Allan Bowe
 **/
 
 %macro mp_createwebservice(path=HOME
@@ -10161,7 +10174,8 @@ create table &outsummary as
     to the number of bytes used (or set to zero in the case of non-special
     missings). When YES, the numeric field is converted to character (using the
     format, if available), and that is sized instead, using `lengthn()`.
-  @param [out] outds= The output dataset to create, eg:
+  @param [out] outds= (work.mp_getmaxvarlengths) The output dataset to create,
+    eg:
   |NAME:$8.|MAXLEN:best.|
   |---|---|
   |`Name `|`7 `|
@@ -10919,9 +10933,9 @@ run;
     all.
   @param [in] min_rows= (5) The minimum number of rows a table should have in
     order to try and guess the PK.
-  @param [in] ignore_cols (0) Space seperated list of columns which you are
+  @param [in] ignore_cols= (0) Space separated list of columns which you are
     sure are not part of the primary key (helps to avoid false positives)
-  @param [in] mdebug= Set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
 
   <h4> SAS Macros </h4>
   @li mf_getvarlist.sas
@@ -12206,7 +12220,8 @@ select distinct lowcase(memname)
     @li SAS (default) - suitable for regular proc sql
     @li PGSQL - Used for Postgres databases
   @param [in] maxobs= (max) The max number of observations (per table) to create
-  @param [out] outref= Output fileref in which to create the insert statements.
+  @param [out] outref= (0) Output fileref in which to create the insert
+    statements.
     If it exists, it will be appended to, otherwise it will be created.
   @param [out] schema= (0) The schema of the target database, or the libref.
   @param [in] applydttm= (YES) If YES, any columns using datetime formats will
@@ -12661,7 +12676,7 @@ create table &del2 as
     @li UNLOCK - Unlocks the table
   @param [in] lib= (WORK) The libref of the table to lock.  Should already be
     assigned.
-  @param [in] ds= The dataset to lock
+  @param [in] ds= (0) The dataset to lock
   @param [in] ref= A meaningful reference to enable the lock to be traced. Max
     length is 200 characters.
   @param [out] ctl_ds= (0) The control table which controls the actual locking.
@@ -13030,6 +13045,8 @@ lock &libds clear;
 
   @param [in] libds The empty table (libref.dataset) in which to create data
   @param [out] obs= (500) The maximum number of records to create.  The table
+  @param [in] seed= (1) Random number seed for reproducibility
+  @param [in] seed= (1) Random number seed for reproducibility
     is sorted with nodup on the primary key, so the actual number of records may
     be lower than this.
 
@@ -13334,7 +13351,9 @@ put(md5(
   @param [in] parentvar= name of the parent variable
   @param [in] childvar= () name of the child variable (should be same type as
     parent)
-  @param [in] mdebug= set to 1 to prevent temp tables being dropped
+  @param [in] mdebug= (0) Set to 1 to prevent temp tables being dropped
+  @param [in] iter= () Reserved for internal / recursive use by the macro itself
+  @param [in] maxiter= (500) Maximum number of iterations to avoid infinite loop
 
 
   @returns outds contains the following variables:
@@ -14088,7 +14107,7 @@ drop table &tempds;
 
   @param [in] lib=  The libref to search (should be already assigned)
   @param [in] ds= The dataset to search (leave blank to search entire library)
-  @param [in] string= String value to search (case sensitive, can be partial)
+  @param [in] string= () String value to search (case sensitive, can be partial)
   @param [in] numval= Numeric value to search (must be exact)
   @param [out] outloc= (0) Optionally specify the directory in which to
     create the the output datasets with matching rows.  By default it will
@@ -14214,9 +14233,10 @@ select distinct memname into: table_list separated by ' '
 
   @param [in] key Provide a key on which to perform the lookup
   @param [in] value Provide a value
-  @param [in] type= either C or N will populate valc and valn respectively.
+  @param [in] type= (C) Either C or N will populate valc and valn respectively.
     C is default.
-  @param [out] libds= define the target table to hold the parameters
+  @param [out] libds= (work.mp_setkeyvalue) Define the target table to hold
+    the parameters
 
   @version 9.2
   @author Allan Bowe
@@ -14545,7 +14565,7 @@ run;
     re-applied. Use libref.dataset format.
     DDL as follows:  %mddl_dc_difftable()
   @param [in] key Space seperated list of key variables
-  @param [in] mdebug= Set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
   @param [in] processed_dttm_var= (0) If a variable is being used to mark
     the processed datetime, put the name of the variable here.  It will NOT
     be included in the staged dataset (the load process is expected to
@@ -15031,7 +15051,7 @@ select distinct tgtvar_nm into: missvars separated by ' '
 
   @param [in] processed_dttm= (0) Provide a datetime constant in relation to
     the actual load time.  If not provided, current timestamp is used.
-  @param [in] mdebug= set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
   @param [out] loadref= (0) Provide a unique key to reference the load,
     otherwise a UUID will be generated.
 
@@ -15314,7 +15334,8 @@ create table &outds as
     Feel free to submit PRs to support more mime types!  The official list is
     here:  https://www.iana.org/assignments/media-types/media-types.xhtml
   @param [in] inloc= /path/to/file.ext to be sent
-  @param [in] inref= fileref of file to be sent (if provided, overrides `inloc`)
+  @param [in] inref= (0) Fileref of file to be sent (if provided, overrides
+    `inloc`)
   @param [in] iftrue= (1=1) Provide a condition under which to execute.
   @param [out] outname= the name of the file, as downloaded by the browser
   @param [out] outref= (_webout) The destination where the file should be
@@ -15548,7 +15569,7 @@ run;
   @param [out] outds= (work.mp_stripdiffs) Output table containing the diffs.
     Has the same format as the base datset, plus a
     `_____DELETE__THIS__RECORD_____` variable.
-  @param [in] mdebug= set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
 
   <h4> SAS Macros </h4>
   @li mf_getuniquefileref.sas

@@ -13045,8 +13045,6 @@ lock &libds clear;
 
   @param [in] libds The empty table (libref.dataset) in which to create data
   @param [out] obs= (500) The maximum number of records to create.  The table
-  @param [in] seed= (1) Random number seed for reproducibility
-  @param [in] seed= (1) Random number seed for reproducibility
     is sorted with nodup on the primary key, so the actual number of records may
     be lower than this.
 
@@ -13068,7 +13066,6 @@ lock &libds clear;
 
 %macro mp_makedata(libds
   ,obs=500
-  ,seed=1
 )/*/STORE SOURCE*/;
 
 %local ds1 ds2 lib ds pk_fields i col charvars numvars ispk;

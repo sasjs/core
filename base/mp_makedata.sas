@@ -48,6 +48,7 @@
 
 %macro mp_makedata(libds
   ,obs=500
+  ,seed=1 /* deprecated - retained for backwards compatibility */
 )/*/STORE SOURCE*/;
 
 %local ds1 ds2 lib ds pk_fields i col charvars numvars ispk;

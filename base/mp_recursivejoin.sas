@@ -29,7 +29,9 @@
   @param [in] parentvar= name of the parent variable
   @param [in] childvar= () name of the child variable (should be same type as
     parent)
-  @param [in] mdebug= set to 1 to prevent temp tables being dropped
+  @param [in] mdebug= (0) Set to 1 to prevent temp tables being dropped
+  @param [in] iter= () Reserved for internal / recursive use by the macro itself
+  @param [in] maxiter= (500) Maximum number of iterations to avoid infinite loop
 
 
   @returns outds contains the following variables:

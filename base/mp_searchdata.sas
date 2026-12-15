@@ -19,7 +19,7 @@
 
   @param [in] lib=  The libref to search (should be already assigned)
   @param [in] ds= The dataset to search (leave blank to search entire library)
-  @param [in] string= String value to search (case sensitive, can be partial)
+  @param [in] string= () String value to search (case sensitive, can be partial)
   @param [in] numval= Numeric value to search (must be exact)
   @param [out] outloc= (0) Optionally specify the directory in which to
     create the the output datasets with matching rows.  By default it will

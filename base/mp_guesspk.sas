@@ -24,9 +24,9 @@
     all.
   @param [in] min_rows= (5) The minimum number of rows a table should have in
     order to try and guess the PK.
-  @param [in] ignore_cols (0) Space seperated list of columns which you are
+  @param [in] ignore_cols= (0) Space separated list of columns which you are
     sure are not part of the primary key (helps to avoid false positives)
-  @param [in] mdebug= Set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
 
   <h4> SAS Macros </h4>
   @li mf_getvarlist.sas

@@ -29,7 +29,8 @@
     to the number of bytes used (or set to zero in the case of non-special
     missings). When YES, the numeric field is converted to character (using the
     format, if available), and that is sized instead, using `lengthn()`.
-  @param [out] outds= The output dataset to create, eg:
+  @param [out] outds= (work.mp_getmaxvarlengths) The output dataset to create,
+    eg:
   |NAME:$8.|MAXLEN:best.|
   |---|---|
   |`Name `|`7 `|

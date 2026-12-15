@@ -23,7 +23,8 @@
     Feel free to submit PRs to support more mime types!  The official list is
     here:  https://www.iana.org/assignments/media-types/media-types.xhtml
   @param [in] inloc= /path/to/file.ext to be sent
-  @param [in] inref= fileref of file to be sent (if provided, overrides `inloc`)
+  @param [in] inref= (0) Fileref of file to be sent (if provided, overrides
+    `inloc`)
   @param [in] iftrue= (1=1) Provide a condition under which to execute.
   @param [out] outname= the name of the file, as downloaded by the browser
   @param [out] outref= (_webout) The destination where the file should be

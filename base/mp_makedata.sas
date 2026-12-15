@@ -27,6 +27,8 @@
 
   @param [in] libds The empty table (libref.dataset) in which to create data
   @param [out] obs= (500) The maximum number of records to create.  The table
+  @param [in] seed= (1) Random number seed for reproducibility
+  @param [in] seed= (1) Random number seed for reproducibility
     is sorted with nodup on the primary key, so the actual number of records may
     be lower than this.
 

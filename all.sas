@@ -31,6 +31,7 @@ options noquotelenmax;
 
 %mend mf_abort;
 
+/** @endcond */
 %macro mf_dedup(str
   ,indlm=%str( )
   ,outdlm=%str( )
@@ -105,6 +106,7 @@ options noquotelenmax;
   %else 1;
 
 %mend mf_existds;
+/** @cond */
 %macro mf_existfeature(feature
 )/*/STORE SOURCE*/;
   %let feature=%upcase(&feature);
@@ -141,6 +143,7 @@ options noquotelenmax;
     %put &sysmacroname: &feature not found;
   %end;
 %mend mf_existfeature;
+/** @endcond */
 %macro mf_existfileref(fref
 )/*/STORE SOURCE*/;
 
@@ -158,6 +161,7 @@ options noquotelenmax;
   %end;
 
 %mend mf_existfileref;
+/** @cond */
 %macro mf_existfunction(name
 )/*/STORE SOURCE*/;
 
@@ -170,6 +174,9 @@ options noquotelenmax;
   %sysevalf(0 = &exist)
 
 %mend mf_existfunction;
+
+/** @endcond */
+/** @cond */
 
 %macro mf_existvar(libds /* 2 part dataset name */
       , var /* variable name */
@@ -193,6 +200,7 @@ options noquotelenmax;
 
 %mend mf_existvar;
 
+/** @endcond */
 %macro mf_existvarlist(libds, varlist
 )/*/STORE SOURCE*/;
 
@@ -241,6 +249,7 @@ options noquotelenmax;
   %end;
 %mend mf_existvarlist;
 
+/** @endcond */
 %macro mf_fmtdttm(
 )/*/STORE SOURCE*/;
 
@@ -264,6 +273,10 @@ options noquotelenmax;
 %end;
 %local root;
 
+/**
+  * First check we are not in the tests/macros folder (which has no subfolders)
+  * or specifically in the testsetup or testteardown services
+  */
 %if %index(&pgm,/tests/macros/)
 or %index(&pgm,/tests/testsetup)
 or %index(&pgm,/tests/testteardown)
@@ -273,6 +286,9 @@ or %index(&pgm,/tests/testteardown)
   %return;
 %end;
 
+/**
+  * Next, move up two levels to avoid matches on subfolder or service name
+  */
 %let root=%substr(&pgm,1,%length(&pgm)-%length(%scan(&pgm,-1,/))-1);
 %let root=%substr(&root,1,%length(&root)-%length(%scan(&root,-1,/))-1);
 
@@ -320,6 +336,8 @@ or %index(&pgm,/tests/testteardown)
     %let rc=%sysfunc(close(&dsid));
   %end;
 %mend mf_getattrn;
+/** @cond */
+
 %macro mf_getengine(libref
 )/*/STORE SOURCE*/;
   %local dsid engnum rc engine;
@@ -342,6 +360,7 @@ or %index(&pgm,/tests/testteardown)
 
 %mend mf_getengine;
 
+/** @endcond */
 %macro mf_getfilesize(fpath=,libds=0,format=NO
 )/*/STORE SOURCE*/;
 
@@ -552,6 +571,7 @@ or %index(&pgm,/tests/testteardown)
 
 %mend mf_getschema;
 
+/** @endcond */
 %macro mf_getuniquefileref(prefix=_,maxtries=1000,lrecl=32767);
   %local rc fname;
   %if &prefix=0 %then %do;
@@ -1442,6 +1462,8 @@ or %index(&pgm,/tests/testteardown)
 )/*/STORE SOURCE*/;
   %mf_getattrn(&libds,NLOBS)
 %mend mf_nobs;
+/** @cond */
+
 %macro mf_readfile(fpath
 )/*/STORE SOURCE*/;
 %local fref rc fid fcontent;
@@ -1476,6 +1498,7 @@ or %index(&pgm,/tests/testteardown)
 %let rc=%sysfunc(filename(&fref));
 
 %mend mf_readfile;
+/** @endcond */
 %macro mf_trimstr(basestr,trimstr);
 %local baselen trimlen trimval;
 
@@ -1589,6 +1612,8 @@ or %index(&pgm,/tests/testteardown)
 /* send out the result without any surrounding whitespace */
 %do;&outvar%end;
 %mend mf_wordsinstr1butnotstr2;
+/** @cond */
+
 %macro mf_writefile(fpath,mode=O,l1=,l2=,l3=,l4=,l5=,l6=,l7=,l8=,l9=,l10=
 )/*/STORE SOURCE*/;
 %local fref rc fid i total_lines;
@@ -1621,6 +1646,7 @@ or %index(&pgm,/tests/testteardown)
 %let rc=%sysfunc(filename(&fref));
 
 %mend mf_writefile;
+/** @endcond */
 %macro mp_abort(mac=mp_abort.sas, msg=, iftrue=%str(1=1)
   , errds=work.mp_abort_errds
   , mode=REGULAR
@@ -1906,6 +1932,7 @@ and %superq(SYSPROCESSNAME) ne %str(Compute Server)
 %end;
 %mend mp_abort;
 
+/** @endcond */
 %macro mp_aligndecimal(var,width=8);
 
   %local tmpvar;
@@ -1952,6 +1979,9 @@ and %superq(SYSPROCESSNAME) ne %str(Compute Server)
 )/*/STORE SOURCE*/;
 %local outds liblist i engine lib msg ;
 
+/**
+  * Validations
+  */
 proc sort data=&inds;
   by lib ds var fmt;
 run;
@@ -2028,6 +2058,9 @@ quit;
 
 %if %mf_nobs(&outds)>0 %then %return;
 
+/**
+  * Validations complete - now apply the actual formats!
+  */
 %let fref=%mf_getuniquefileref();
 data _null_;
   set &inds;
@@ -2512,6 +2545,11 @@ run;
   ignorelist=,
   outds=work.test_results
 )/*/STORE SOURCE*/;
+/**
+  * this sets up the global vars, it will also enter STRICT mode.  If this
+  * behaviour is not desired, simply initiate the following global macro
+  * variable to prevent the macro from running: _SASJS_INIT
+  */
 %mp_init()
 
 %local ds test_result test_comments del add mod ilist;
@@ -2821,7 +2859,11 @@ run;
 %if %index(&in,.) %then %let in="&in";
 %if %index(&out,.) %then %let out="&out";
 
-data _null_;
+/**
+  * convert all cr and crlf within quotes to lf
+  * convert all other cr or lf to crlf
+  */
+  data _null_;
     infile &in recfm=n ;
     file &out recfm=n;
     retain isq iscrlf 0 qchar &qchar;
@@ -2859,6 +2901,7 @@ data _null_;
     end;
   run;
 %mend mp_cleancsv;
+/** @endcond */
 %macro mp_cntlout(
   iftrue=(1=1)
   ,libcat=
@@ -2912,6 +2955,7 @@ proc sql;
 drop table &ddlds,&cntlds;
 
 %mend mp_cntlout;
+/** @endcond */
 %macro mp_copyfolder(source,target,copymax=MAX);
 
   %mp_abort(iftrue=(%mf_isdir(&source)=0)
@@ -3429,6 +3473,9 @@ run;
 proc append base=work.&ds_bad. data=work.&ds_dup.;
 run;
 
+/**
+  * The declared dependencies, one row per word
+  */
 data work.&ds_dep.;
   set work.&ds_byname.;
   length dep_nm $32;
@@ -3439,6 +3486,10 @@ data work.&ds_dep.;
   keep name dep_nm;
 run;
 
+/**
+  * The identifiers the expression actually references - quoted strings are
+  * removed first, so a name inside a literal is not mistaken for a reference
+  */
 data work.&ds_ref.;
   set work.&ds_byname.;
   length l $4000 tok $32;
@@ -3605,6 +3656,12 @@ run;
   ,msg=%str(Invalid derived variable configuration - &derived_err)
 )
 
+/**
+  * Dependency order.  The edges are between derived variables only - a
+  * physical column is available from the start.  Repeatedly take the variables
+  * whose derived inputs have all been placed, alphabetically within a round;
+  * if a round places nothing, what is left is a cycle.
+  */
 proc sql;
 create table work.&ds_edge. as
   select d.name as child, d.dep_nm as parent
@@ -3724,6 +3781,9 @@ proc sort data=work.&ds_srt.;
   by seq;
 run;
 
+/**
+  * Generate the attrib + assignment statements
+  */
 data _null_;
   file &outref;
   set work.&ds_srt.;
@@ -4248,6 +4308,17 @@ create table datalines1 as
   where upcase(libname)="%upcase(%scan(&base_ds,1))"
     and upcase(memname)="%upcase(%scan(&base_ds,2))";
 
+/**
+  Due to long decimals cannot use best. format
+  So - use bestd. format and then use character functions to strip trailing
+    zeros, if NOT an integer or missing!!  Cannot use int() as it upsets
+    note2err when there are missings.
+  resolved code = ifc( mod(coalesce(VARIABLE,0),1)=0
+    ,put(VARIABLE,best32.)
+    ,substrn(put(VARIABLE,bestd32.),1
+    ,findc(put(VARIABLE,bestd32.),'0','TBK')));
+**/
+
 data datalines_2;
   format dataline $32000.;
   set datalines1 (where=(upcase(name) not in
@@ -4388,6 +4459,7 @@ quit;
 %put NOTE- %sysfunc(dequote(&cards_file.));
 %put NOTE-;%put NOTE-;
 %mend mp_ds2cards;
+/** @endcond **/
 %macro mp_ds2csv(ds
   ,dlm=COMMA
   ,outref=0
@@ -4470,6 +4542,13 @@ run;
 %let varlist=%mf_getvarlist(&ds);
 %let vcnt=%sysfunc(countw(&varlist));
 
+/**
+  * The $quote modifier (without a width) will take the length from the variable
+  * and increase by two.  However this will lead to truncation where the value
+  * contains double quotes (which are doubled up).  To get around this, scan the
+  * data to see the max number of double quotes, so that the appropriate width
+  * can be applied in the subsequent step.
+  */
 data _null_;
   set &ds end=last;
 %do i=1 %to &vcnt;
@@ -5395,6 +5474,10 @@ drop table &ds1, &ds2;
 %end;
 
 
+/**
+  * Sanitise the values based on valid value lists, then strip out
+  * quotes, commas, periods and spaces.
+  */
 %local reason_cd nobs;
 %let nobs=0;
 data &outds;
@@ -5696,6 +5779,10 @@ run;
   %return;
 %end;
 
+/**
+  * syntax checking passed but it does not mean the filter is valid
+  * for that we can run a proc sql validate query
+  */
 %local fref1;
 %let fref1=%mf_getuniquefileref();
 %mp_filtergenerate(&inds,outref=&fref1)
@@ -5775,6 +5862,10 @@ filename &outref temp;
   ,msg=%str(Invalid lock_table value: &lock_table)
 )
 
+/**
+  * validate query
+  * use format catalog export, if a format
+  */
 %if "%substr(&libds,%length(&libds)-2,3)"="-FC" %then %do;
   %let libds=%scan(&libds,1,-); /* chop off -FC extension */
   %let ds0=%mf_getuniquename(prefix=fmtds_);
@@ -6047,6 +6138,9 @@ drop table &dropds;
 %let lib=%upcase(&lib);
 %let ds=%upcase(&ds);
 
+/**
+  * Cater for environments where sashelp.vcncolu is not available
+  */
 %if %sysfunc(exist(sashelp.vcncolu,view))=0 %then %do;
   proc sql;
   create table &outds(
@@ -6060,6 +6154,10 @@ drop table &dropds;
   %return;
 %end;
 
+/**
+  * Neither dictionary tables nor sashelp provides a constraint order column,
+  * however they DO arrive in the correct order.  So, create the col.
+  **/
 %local vw;
 %let vw=%mf_getuniquename(prefix=mp_getconstraints_vw_);
 data &vw /view=&vw;
@@ -6091,7 +6189,14 @@ create table &outds as
   on upcase(a.TABLE_CATALOG)=upcase(b.TABLE_CATALOG)
     and upcase(a.TABLE_NAME)=upcase(b.TABLE_NAME)
     and a.constraint_name=b.constraint_name
-where a.TABLE_CATALOG="&lib"
+/**
+  * We cannot apply this clause to the underlying dictionary table.  See:
+  * https://communities.sas.com/t5/SAS-Programming/Unexpected-Where-Clause-behaviour-in-dictionary-TABLE/m-p/771554#M244867
+  * cannot use`where calculated libref="&lib"` either as it will STILL execute
+  * all the underlying constraint queries, causing exception errors in some
+  * cases: https://github.com/sasjs/core/issues/283
+  */
+  where a.TABLE_CATALOG="&lib"
   %if "&ds" ne "" %then %do;
     and upcase(a.TABLE_NAME)="&ds"
     and upcase(b.TABLE_NAME)="&ds"
@@ -6292,6 +6397,10 @@ run;
   run;
 
 %end;
+
+/**
+  * now we need to figure out the relationships
+  */
 
 /* sort alphabetically so we can have one set of unique cols per table */
 proc sort data=&pkds nodupkey;
@@ -7954,6 +8063,9 @@ select count(distinct catx('|',type,fmtname,fmtrow)) into: cnt from &libds;
   ,msg=%str(Non-unique primary key on &libds)
 )
 
+/**
+  * First, extract only relevant formats from the catalog
+  */
 proc sql noprint;
 select distinct
   case
@@ -7983,6 +8095,9 @@ data &base_fmts/note2err;
   )
 run;
 
+/**
+  * Ensure input table and base_formats have consistent lengths and types
+  */
 data &inlibds/nonote2err;
   length &delete_col $3 FMTROW 8 start end label $32767 fmthash $32;
   if 0 then set &base_fmts;
@@ -8013,6 +8128,9 @@ data &inlibds/nonote2err;
   )
 run;
 
+/**
+  * Identify new records
+  */
 proc sql;
 create table &outds_add(drop=&delete_col) as
   select a.*
@@ -8023,6 +8141,9 @@ create table &outds_add(drop=&delete_col) as
     and upcase(a.&delete_col) ne "YES"
   order by type, fmtname, fmtrow;
 
+/**
+  * Identify modified records
+  */
 create table &outds_mod (drop=&delete_col) as
   select a.*
   from &inlibds a
@@ -8032,6 +8153,9 @@ create table &outds_mod (drop=&delete_col) as
     and a.fmthash ne b.fmthash
   order by type, fmtname, fmtrow;
 
+/**
+  * Identify deleted records
+  */
 create table &outds_del(drop=&delete_col) as
   select a.*
   from &inlibds a
@@ -8040,6 +8164,12 @@ create table &outds_del(drop=&delete_col) as
   where upcase(a.&delete_col)="YES"
   order by type, fmtname, fmtrow;
 
+/**
+  * Identify fully deleted formats (where every record is removed)
+  * These require to be explicitly deleted in proc format
+  * del1 - identify _partial_ deletes
+  * del2 - exclude these, and also formats that come with _additions_
+  */
 create table &del1 as
   select a.*
   from &base_fmts a
@@ -8864,6 +8994,9 @@ proc sql noprint;
 select sum(max(&retained_key),0) format=32. into: maxkey trimmed
   from &base_libds;
 
+/**
+  * get base table RK and bus field values for lookup
+  */
 proc sql noprint;
 create table &tempds1 as
   select distinct &comma_pk,&retained_key
@@ -8909,6 +9042,9 @@ select count(*) into: newkey_cnt
   where missing(&retained_key);
 quit;
 
+/**
+  * Update maxkey table if link provided
+  */
 %if &maxkeytable ne 0 %then %do;
   proc sql noprint;
   select count(*) into: check from &maxkeytable
@@ -9287,6 +9423,8 @@ run;
 
 
 %mend mp_sortinplace;
+/** @cond */
+
 %macro mp_stackdiffs(baselibds
   ,auditlibds
   ,key
@@ -9352,6 +9490,10 @@ data &errds;
   stop;
 run;
 
+/**
+  * Prepare raw DELETE table
+  * Records are in the OLDVAL_xxx columns
+  */
 %let keepvars=MOVE_TYPE KEY_HASH TGTVAR_NM TGTVAR_TYPE IS_PK
               OLDVAL_NUM OLDVAL_CHAR
               NEWVAL_NUM NEWVAL_CHAR;
@@ -9384,6 +9526,10 @@ proc sort;
   by &key;
 run;
 
+/**
+  * Prepare raw APPEND table
+  * Records are in the NEWVAL_xxx columns
+  */
 proc sort data=&auditlibds(where=(move_type='A') keep=&keepvars)
     out=&ds1a(drop=move_type);
   by KEY_HASH TGTVAR_NM;
@@ -9413,6 +9559,10 @@ proc sort;
   by &key;
 run;
 
+/**
+  * Prepare raw MODIFY table
+  * Keep only primary key - will add modified values later
+  */
 proc sort data=&auditlibds(
       where=(move_type='M' and is_pk=1) keep=&keepvars
     ) out=&ds1m(drop=move_type);
@@ -9442,6 +9592,12 @@ proc sort;
   by &key;
 run;
 
+/**
+  * Extract matching records from the base table
+  * Do this in one join for efficiency.
+  * At a later date, this should be optimised for large database tables by using
+  * passthrough and a temporary table.
+  */
 data &pks;
   if 0 then set &baselibds;
   set &outadd &outmod &outdel;
@@ -9466,6 +9622,10 @@ create table &base as
   from &baselibds a, &pks b
   where &keyjoin;
 
+/**
+  * delete check
+  * This is straightforward as it relates to records only
+  */
 proc sql;
 create table &delrec as
   select a.*
@@ -9492,6 +9652,10 @@ data &outdel;
   if not b;
 run;
 
+/**
+  * add check
+  * Problems - where record already exists, or base table has columns missing
+  */
 %let missvars=%mf_wordsinstr1butnotstr2(
   Str1=%upcase(%mf_getvarlist(&outadd)),
   Str2=%upcase(%mf_getvarlist(&baselibds))
@@ -9541,6 +9705,10 @@ run;
   run;
 %end;
 
+/**
+  * mod check
+  * Problems - where record does not exist or baseds has modified cols missing
+  */
 proc sql noprint;
 select distinct tgtvar_nm into: missvars separated by ' '
   from &auditlibds
@@ -9646,6 +9814,9 @@ select distinct tgtvar_nm into: missvars separated by ' '
   %put _local_;
 %end;
 %mend mp_stackdiffs;
+/** @endcond */
+/** @cond */
+
 %macro mp_storediffs(libds
   ,origds
   ,key
@@ -9802,6 +9973,7 @@ create table &outds as
 %end;
 
 %mend mp_storediffs;
+/** @endcond */
 %macro mp_stprequests(status_cd= /* $4 eg INIT or TERM */
       ,libds=somelib.stp_requests /* base table location  */
 )/*/STORE SOURCE*/;
@@ -9863,6 +10035,10 @@ create table &outds as
 %let outref=%upcase(&outref);
 %local platform; %let platform=%mf_getplatform();
 
+/**
+  * check engine type to avoid the below err message:
+  * > Function is only valid for filerefs using the CACHE access method.
+  */
 %local streamweb;
 %let streamweb=0;
 data _null_;
@@ -10034,6 +10210,8 @@ run;
 %end;
 
 %mend mp_streamfile;
+/** @cond */
+
 %macro mp_stripdiffs(libds
   ,loadref
   ,difftable
@@ -10251,6 +10429,7 @@ run;
 %end;
 
 %mend mp_stripdiffs;
+/** @endcond */
 %macro mp_testjob(duration=30
 )/*/STORE SOURCE*/;
 %local lib dir ds1 ds2 ds3 start_tm i;
@@ -11635,6 +11814,10 @@ run;
   ,msg=%str(Empty inputs: tree name)
 )
 
+/**
+  * check tree exists
+  */
+
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -11648,6 +11831,9 @@ run;
   ,msg=Tree &tree does not exist!
 )
 
+/**
+  * Check object does not exist already
+  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree/&name","Application",type,uri);
@@ -11661,6 +11847,9 @@ run;
   ,msg=Application &name already exists in &tree!
 )
 
+/**
+  * Now we can create the application
+  */
 filename &frefin temp;
 
 /* write header XML */
@@ -11791,6 +11980,10 @@ run;
   ,msg=%str(Empty inputs: tree name)
 )
 
+/**
+  * check tree exists
+  */
+
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -11804,6 +11997,9 @@ run;
   ,msg=Tree &tree does not exist!
 )
 
+/**
+  * Check object does not exist already
+  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree/&name","Note",type,uri);
@@ -11817,6 +12013,9 @@ run;
   %return;
 %end;
 
+/**
+  * Now we can create the document
+  */
 filename &frefin temp;
 
 /* write header XML */
@@ -12011,6 +12210,9 @@ run;
 
 %let libref=%upcase(&libref);
 
+/**
+  * Check Library does not exist already with this libname
+  */
 data _null_;
   length type uri $256;
   rc=metadata_resolve("omsobj:SASLibrary?@Name='&libname'",type,uri);
@@ -12023,6 +12225,9 @@ run;
   %return;
 %end;
 
+/**
+  * Check Library does not exist already with this libref
+  */
 data _null_;
   length type uri $256;
   rc=metadata_resolve("omsobj:SASLibrary?@Libref='&libref'",type,uri);
@@ -12036,8 +12241,14 @@ run;
 %end;
 
 
+/**
+  * Attempt to create tree
+  */
 %mm_createfolder(path=&tree)
 
+/**
+  * check tree exists
+  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -12049,6 +12260,9 @@ run;
   %return;
 %end;
 
+/**
+  * Create filerefs for proc metadata call
+  */
 filename &frefin temp;
 filename &frefout temp;
 
@@ -12231,6 +12445,9 @@ filename &frefout temp;
 %end;
 
 
+/**
+  * Wrap up
+  */
 %if &mdebug ne 1 %then %do;
   filename &frefin clear;
   filename &frefout clear;
@@ -12280,6 +12497,9 @@ filename &frefout temp;
   ,msg=%str(Invalid value for LogicalServerType (&LogicalServerType))
 )
 
+/**
+  * check tree exists
+  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -12291,6 +12511,9 @@ run;
   %return;
 %end;
 
+/**
+  * Check STP does not exist already
+  */
 %local cmtype;
 data _null_;
   length type uri $256;
@@ -12303,6 +12526,9 @@ run;
   %return;
 %end;
 
+/**
+  * Check that the physical file exists
+  */
 %if %sysfunc(fileexist(&directory/&filename)) ne 1 %then %do;
   %put %str(WARN)ING: FILE *&directory/&filename* NOT FOUND!;
   %return;
@@ -12577,6 +12803,11 @@ run;
 %if "%substr(&path,%length(&path),1)" = "/" %then
   %let path=%substr(&path,1,%length(&path)-1);
 
+/**
+  * Add webout macro
+  * These put statements are auto generated - to change the macro, change the
+  * source (mm_webout) and run `build.py`
+  */
 filename sasjs temp;
 data _null_;
   file sasjs lrecl=3000 ;
@@ -13220,6 +13451,9 @@ run;
     target=
 )/*/STORE SOURCE*/;
 
+/**
+  * Check document exist
+  */
 %local type;
 data _null_;
   length type uri $256;
@@ -13248,6 +13482,9 @@ data _null_;infile __out; input; list; run;
 filename __in clear;
 filename __out clear;
 
+/**
+  * Check deletion
+  */
 %local isgone;
 data _null_;
   length type uri $256;
@@ -13267,6 +13504,9 @@ run;
 )/*/STORE SOURCE*/;
 
 
+/**
+  * Check if library exists and get uri
+  */
 data _null_;
   length type uri $256;
   rc=metadata_resolve("omsobj:SASLibrary?@Name='&name'",type,uri);
@@ -13299,6 +13539,9 @@ data _null_;infile &fname2; input; list; run;
 filename &fname1 clear;
 filename &fname2 clear;
 
+/**
+  * Check deletion
+  */
 %local isgone;
 data _null_;
   length type uri $256;
@@ -13319,6 +13562,9 @@ run;
     target=
 )/*/STORE SOURCE*/;
 
+/**
+  * Check STP does exist
+  */
 %local cmtype;
 data _null_;
   length type uri $256;
@@ -13347,6 +13593,9 @@ data _null_;infile __out; input; list; run;
 filename __in clear;
 filename __out clear;
 
+/**
+  * Check deletion
+  */
 %local isgone;
 data _null_;
   length type uri $256;
@@ -13589,6 +13838,10 @@ run;
 %&mD.put Executing &sysmacroname..sas;
 %&mD.put _local_;
 
+/**
+  * check tree exists
+  */
+
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -13602,6 +13855,9 @@ run;
   ,msg=Tree &tree does not exist!
 )
 
+/**
+  * Check object exists
+  */
 data _null_;
   length type docuri tsuri tsid $256 ;
   rc1=metadata_pathobj("","&tree/&name","Note",type,docuri);
@@ -13618,6 +13874,9 @@ run;
   ,msg=Document &name could not be found in &tree!
 )
 
+/**
+  * Now we can extract the textstore
+  */
 filename __getdoc temp lrecl=10000000;
 proc metadata
   in="<GetMetadata><Reposid>$METAREPOSITORY</Reposid>
@@ -14432,6 +14691,9 @@ run;
   ,msg=%str(&tree&name.(StoredProcess) not found!)
 )
 
+/**
+  * Now we can extract the textstore
+  */
 filename __getdoc temp lrecl=10000000;
 proc metadata
   in="<GetMetadata><Reposid>$METAREPOSITORY</Reposid>
@@ -15414,6 +15676,9 @@ run;
   ,type=
 )/*/STORE SOURCE*/;
 
+/**
+  * Check STP does exist
+  */
 %local cmtype;
 data _null_;
   length type uri $256;
@@ -16292,6 +16557,11 @@ options &optval;
 %if "%substr(&path,%length(&path),1)" = "/" %then
   %let path=%substr(&path,1,%length(&path)-1);
 
+/**
+  * Add webout macro
+  * These put statements are auto generated - to change the macro, change the
+  * source (ms_webout) and run `build.py`
+  */
 %local sasjsref;
 %let sasjsref=%mf_getuniquefileref();
 data _null_;
@@ -19173,6 +19443,11 @@ data _null_;
   put string;
 run;
 
+/**
+  * Add webout macro
+  * These put statements are auto generated - to change the macro, change the
+  * source (mv_webout) and run `build.py`
+  */
 filename &adapter temp lrecl=3000;
 data _null_;
   file &adapter;
@@ -22554,6 +22829,9 @@ data _null_;
   call symputx('access_token',access_token,'l');
 run;
 
+/**
+  * register the new client
+  */
 %let fname2=%mf_getuniquefileref();
 %if x&client_id.x=xx %then %do;
   %let client_id=client_%sysfunc(ranuni(0),hex16.);
@@ -22733,6 +23011,9 @@ data _null_;
 run;
 /*data _null_;infile &fref1;input;put _infile_;run;*/
 
+/**
+  * Request access token
+  */
 %if &base_uri=#NOTSET# %then %let base_uri=%mf_getplatform(VIYARESTAPI);
 
 %let fref2=%mf_getuniquefileref();
@@ -22745,6 +23026,10 @@ proc http method='POST' in=&grantstring out=&fref2
           "Content-Type"="application/x-www-form-urlencoded";
 run;
 /*data _null_;infile &fref2;input;put _infile_;run;*/
+
+/**
+  * Extract access / refresh tokens
+  */
 
 %let libref=%mf_getuniquelibref();
 libname &libref JSON fileref=&fref2;
@@ -22803,6 +23088,9 @@ options noquotelenmax;
   ,msg=%str(client / secret must both be provided)
 )
 
+/**
+  * Request access token
+  */
 %local base_uri; /* location of rest apis */
 %let base_uri=%mf_getplatform(VIYARESTAPI);
 
@@ -22818,6 +23106,10 @@ proc http method='POST'
           "Content-Type"="application/x-www-form-urlencoded";
 run;
 /*data _null_;infile &fref1;input;put _infile_;run;*/
+
+/**
+  * Extract access / refresh tokens
+  */
 
 %let libref=%mf_getuniquelibref();
 libname &libref JSON fileref=&fref1;

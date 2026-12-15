@@ -124,7 +124,11 @@ for folder in folders:
     with open('mc_' + folder + '.sas', 'w') as outfile:
         for fname in filenames:
             with open(fname) as infile:
-                outfile.write(infile.read())
+                # Strip header comments (/** ... */) from each file
+                content = infile.read()
+                import re
+                content = re.sub(r'/\*\*.*?\*/\s*', '', content, flags=re.DOTALL)
+                outfile.write(content)
     with open('mc_' + folder + '.sas', 'r') as c:
         f.write(c.read())
 f.close()

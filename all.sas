@@ -18,30 +18,6 @@
   @sasjslint {"noBannedStrings": false}
 **/
 options noquotelenmax;
-/**
-  @file
-  @brief Abort, ungracefully
-  @details Will abort with a straightforward %abort if the condition is true.
-
-  Not advised in SASjs web services: %abort gives the program no opportunity to
-  capture the failure and return it to the client, so the caller sees a failed
-  request with no message.  Use mp_abort.sas in that context - it writes the
-  standard SASjs abort JSON (message, calling macro, SYSCC and a log extract) to
-  _webout before ending the step.
-
-  @param [in] mac= (mf_abort.sas) Name of calling macro (is printed to the log)
-  @param [in] msg= ( ) Additional string to print to the log
-  @param [in] iftrue= (%str(1=1)) Conditional logic under which to perform the
-    abort
-
-  <h4> Related Macros </h4>
-  @li mp_abort.sas
-
-  @version 9.2
-  @author Allan Bowe
-  @cond
-**/
-
 %macro mf_abort(mac=mf_abort.sas, msg=, iftrue=%str(1=1)
 )/des='ungraceful abort' /*STORE SOURCE*/;
 
@@ -54,37 +30,6 @@ options noquotelenmax;
   %abort;
 
 %mend mf_abort;
-
-/** @endcond */
-/**
-  @file
-  @brief de-duplicates a macro string
-  @details Removes all duplicates from a string of words.  A delimeter can be
-  chosen.  Is inspired heavily by this excellent [macro](
-  https://github.com/scottbass/SAS/blob/master/Macro/dedup_mstring.sas) from
-  [Scott Base](https://www.linkedin.com/in/scottbass).  Case sensitive.
-
-  Usage:
-
-      %let str=One two one two and through and through;
-      %put %mf_dedup(&str);
-      %put %mf_dedup(&str,outdlm=%str(,));
-
-  Which returns:
-
-      > One two one and through
-      > One,two,one,and,through
-
-  @param [in] str String to be deduplicated
-  @param [in] indlm= ( ) Delimeter of the input string
-  @param [out] outdlm= ( ) Delimiter of the output string
-
-  <h4> Related Macros </h4>
-  @li mf_trimstr.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
 
 %macro mf_dedup(str
   ,indlm=%str( )
@@ -109,30 +54,6 @@ options noquotelenmax;
 %mend mf_dedup;
 
 
-/**
-  @file
-  @brief Deletes a physical file, if it exists
-  @details Usage:
-
-      %mf_writefile(&_sasjs_work/myfile.txt,l1=some content)
-
-      %mf_deletefile(&_sasjs_work/myfile.txt)
-
-      %mf_deletefile(&_sasjs_work/myfile.txt)
-
-
-  @param [in] file Full path to the target file
-
-  @returns The return code from the fdelete() invocation
-
-  <h4> Related Macros </h4>
-  @li mf_deletefile.test.sas
-  @li mf_writefile.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_deletefile(file
 )/*/STORE SOURCE*/;
   %local rc fref;
@@ -140,34 +61,6 @@ options noquotelenmax;
   %if %sysfunc(fdelete(&fref)) ne 0 %then %put %sysfunc(sysmsg());
   %let rc= %sysfunc(filename(fref));
 %mend mf_deletefile;
-/**
-  @file
-  @brief Returns the SAS format names that carry a date, datetime or time value
-
-  @details Prints a quoted, comma separated list of format NAMES, for use in
-    open code or in generated code:
-
-        if upcase(fmt) in (%mf_dttmfmts(DATE)) then fmttype='DATE';
-        else if upcase(fmt) in (%mf_dttmfmts(DATETIME)) then fmttype='DATETIME';
-        else if upcase(fmt) in (%mf_dttmfmts(TIME)) then fmttype='TIME';
-        else fmttype='NUM';
-
-    The names carry no width or decimal suffix, so strip that first (eg DATE9.
-    becomes DATE).  This macro is the single source of truth for the lists -
-    mcf_getfmttype.sas builds its FCMP lookups from it.
-
-  @param [in] type DATE / DATETIME / TIME (case insensitive)
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-
-  <h4> Related Macros </h4>
-  @li mcf_getfmttype.sas
-
-  @version 9.4
-  @author Allan Bowe
-**/
-
 %macro mf_dttmfmts(type);
 %local type found;
 %let type=%upcase(&type);
@@ -205,29 +98,6 @@ options noquotelenmax;
 )
 
 %mend mf_dttmfmts;
-/**
-  @file mf_existds.sas
-  @brief Checks whether a dataset OR a view exists.
-  @details Can be used in open code, eg as follows:
-
-      %if %mf_existds(libds=work.someview) %then %put  yes it does!;
-
-  NOTE - some databases have case sensitive tables, for instance POSTGRES
-    with the preserve_tab_names=yes libname setting.  This may impact
-    expected results (depending on whether you 'expect' the result to be
-    case insensitive in this context!)
-
-  @param [in] libds library.dataset
-  @return output returns 1 or 0
-
-  <h4> Related Macros </h4>
-  @li mf_existds.test.sas
-
-  @note Untested on tables registered in metadata but not physically present
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_existds(libds
 )/*/STORE SOURCE*/;
 
@@ -235,29 +105,6 @@ options noquotelenmax;
   %else 1;
 
 %mend mf_existds;
-/**
-  @file
-  @brief Checks whether a feature exists
-  @details Check to see if a feature is supported in your environment.
-    Run without arguments to see a list of detectable features.
-    Note - this list is based on known versions of SAS rather than
-    actual feature detection, as that is tricky / impossible to do
-    without generating errs in most cases.
-
-        %put %mf_existfeature(PROCLUA);
-
-  @param [in] feature The feature to detect.
-
-  @return output returns 1 or 0 (or -1 if not found)
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-
-  @version 8
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 94}
-**/
-/** @cond */
 %macro mf_existfeature(feature
 )/*/STORE SOURCE*/;
   %let feature=%upcase(&feature);
@@ -294,23 +141,6 @@ options noquotelenmax;
     %put &sysmacroname: &feature not found;
   %end;
 %mend mf_existfeature;
-/** @endcond */
-/**
-  @file
-  @brief Checks whether a fileref exists
-  @details You can probably do without this macro as it is just a one liner.
-  Mainly it is here as a convenient way to remember the syntax!
-
-  @param [in] fref the fileref to detect
-
-  @return output Returns 1 if found and 0 if not found.  Note - it is possible
-  that the fileref is found, but the file does not (yet) exist. If you need
-  to test for this, you may as well use the fileref function directly.
-
-  @version 8
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe/)
-**/
-
 %macro mf_existfileref(fref
 )/*/STORE SOURCE*/;
 
@@ -328,30 +158,6 @@ options noquotelenmax;
   %end;
 
 %mend mf_existfileref;
-/**
-  @file
-  @brief Checks if a function exists
-  @details Returns 1 if the function exists, else 0.  Note that this function
-  can be slow as it needs to open the sashelp.vfuncs table.
-
-  Usage:
-
-      %put %mf_existfunction(CAT);
-      %put %mf_existfunction(DOG);
-
-  Full credit to [Bart](https://sasensei.com/user/305) for the vfunc pointer
-  and the tidy approach for pure macro data set filtering.
-  Check out his [SAS Packages](https://github.com/yabwon/SAS_PACKAGES)
-  framework!  Where you can find the same [function](
-https://github.com/yabwon/SAS_PACKAGES/blob/main/packages/baseplus.md#functionexists-macro
-  ).
-
-  @param [in] name function name
-
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 90}
-**/
-/** @cond */
 %macro mf_existfunction(name
 )/*/STORE SOURCE*/;
 
@@ -364,27 +170,6 @@ https://github.com/yabwon/SAS_PACKAGES/blob/main/packages/baseplus.md#functionex
   %sysevalf(0 = &exist)
 
 %mend mf_existfunction;
-
-/** @endcond */
-/**
-  @file
-  @brief Checks if a variable exists in a data set.
-  @details Returns 0 if the variable does NOT exist, and the position of the var
-  if it does.
-  Usage:
-
-      %put %mf_existvar(work.someds, somevar)
-
-  @param [in] libds 2 part dataset or view reference
-  @param [in] var variable name
-
-  <h4> Related Macros </h4>
-  @li mf_existvar.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-/** @cond */
 
 %macro mf_existvar(libds /* 2 part dataset name */
       , var /* variable name */
@@ -407,27 +192,6 @@ https://github.com/yabwon/SAS_PACKAGES/blob/main/packages/baseplus.md#functionex
   %end;
 
 %mend mf_existvar;
-
-/** @endcond */
-/**
-  @file
-  @brief Checks if a set of variables ALL exist in a data set.
-  @details Returns 0 if ANY of the variables do not exist, if the dataset
-  cannot be opened, if it holds no variables, or if `libds` / `varlist` is
-  blank.  Returns 1 if they ALL exist.  The macro never aborts: a blank input
-  answers 0 and the calling program decides whether that is a condition to
-  stop on (`mp_abort`) or simply a negative result.
-  Usage:
-
-      %put %mf_existVarList(sashelp.class, age sex name dummyvar);
-
-  @param [in] libds 2 part dataset or view reference
-  @param [in] varlist space separated variable names
-
-  @version 9.2
-  @author Allan Bowe
-  @cond
-**/
 
 %macro mf_existvarlist(libds, varlist
 )/*/STORE SOURCE*/;
@@ -477,36 +241,6 @@ https://github.com/yabwon/SAS_PACKAGES/blob/main/packages/baseplus.md#functionex
   %end;
 %mend mf_existvarlist;
 
-/** @endcond */
-/**
-  @file
-  @brief Returns E8601DT26.6 if compatible else DATETIME19.3
-  @details From our experience in [Data Controller for SAS]
-  (https://datacontroller.io) deployments, the E8601DT26.6 datetime format has
-  the widest support when it comes to pass-through SQL queries.
-
-  However, it is not supported in WPS or early versions of SAS 9 (M3 and below)
-  when used as a datetime literal, eg:
-
-      data _null_;
-        demo="%sysfunc(datetime(),E8601DT26.6)"dt;
-        demo=;
-      run;
-
-  This macro will therefore return DATEITME19.3 as an alternative format
-  based on the runtime environment so that it can be used in such cases, eg:
-
-      data _null_;
-        demo="%sysfunc(datetime(),%mf_fmtdttm())"dt;
-        demo=;
-      run;
-
-  <h4> Related Macros </h4>
-  @li mf_fmtdttm.test.sas
-
-  @author Allan Bowe
-**/
-
 %macro mf_fmtdttm(
 )/*/STORE SOURCE*/;
 
@@ -520,44 +254,6 @@ https://github.com/yabwon/SAS_PACKAGES/blob/main/packages/baseplus.md#functionex
 %mend mf_fmtdttm;
 
 
-/**
-  @file
-  @brief Returns the appLoc from the _program variable
-  @details When working with SASjs apps, web services / tests / jobs are always
-  deployed to a root (app) location in the SAS logical folder tree.
-
-  When building apps for use in other environments, you do not necessarily know
-  where the backend services will be deployed.  Therefore a function like this
-  is handy in order to dynamically figure out the appLoc, and enable other
-  services to be connected by a relative reference.
-
-  SASjs apps always have the same immediate substructure (one or more of the
-  following):
-
-  @li /data
-  @li /jobs
-  @li /services
-  @li /tests
-  @li /tests/jobs
-  @li /tests/services
-  @li /tests/macros
-
-  This function works by testing for the existence of any of the above in the
-  automatic _program variable, and returning the part to the left of it.
-
-  Usage:
-
-      %put %mf_getapploc(&_program)
-
-      %put %mf_getapploc(/some/location/services/admin/myservice);
-      %put %mf_getapploc(/some/location/jobs/extract/somejob/);
-      %put %mf_getapploc(/some/location/tests/jobs/somejob/);
-
-  @param [in] pgm The _program value from which to extract the appLoc
-
-  @author Allan Bowe
-**/
-
 %macro mf_getapploc(pgm);
 %if "&pgm"="" %then %do;
   %if %symexist(_program) %then %let pgm=&_program;
@@ -568,10 +264,6 @@ https://github.com/yabwon/SAS_PACKAGES/blob/main/packages/baseplus.md#functionex
 %end;
 %local root;
 
-/**
-  * First check we are not in the tests/macros folder (which has no subfolders)
-  * or specifically in the testsetup or testteardown services
-  */
 %if %index(&pgm,/tests/macros/)
 or %index(&pgm,/tests/testsetup)
 or %index(&pgm,/tests/testteardown)
@@ -581,9 +273,6 @@ or %index(&pgm,/tests/testteardown)
   %return;
 %end;
 
-/**
-  * Next, move up two levels to avoid matches on subfolder or service name
-  */
 %let root=%substr(&pgm,1,%length(&pgm)-%length(%scan(&pgm,-1,/))-1);
 %let root=%substr(&root,1,%length(&root)-%length(%scan(&root,-1,/))-1);
 
@@ -599,25 +288,6 @@ or %index(&pgm,/tests/testteardown)
 %else %put &sysmacroname: Could not find an app location from &pgm;
   &root
 %mend mf_getapploc ;
-/**
-  @file
-  @brief Returns a character attribute of a dataset.
-  @details Can be used in open code, eg as follows:
-
-      %put Dataset label = %mf_getattrc(sashelp.class,LABEL);
-      %put Member Type = %mf_getattrc(sashelp.class,MTYPE);
-
-  @param [in] libds library.dataset
-  @param [in] attr full list in [documentation](
-    https://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a000147794.htm)
-  @return output returns result of the attrc value supplied, or -1 and log
-    message if err.
-
-  @version 9.2
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 101}
-**/
-
 %macro mf_getattrc(
     libds
     ,attr
@@ -634,25 +304,6 @@ or %index(&pgm,/tests/testteardown)
     %let rc=%sysfunc(close(&dsid));
   %end;
 %mend mf_getattrc;
-/**
-  @file
-  @brief Returns a numeric attribute of a dataset.
-  @details Can be used in open code, eg as follows:
-
-      %put Number of observations=%mf_getattrn(sashelp.class,NLOBS);
-      %put Number of variables = %mf_getattrn(sashelp.class,NVARS);
-
-  @param [in] libds library.dataset
-  @param [in] attr Common values are NLOBS and NVARS, full list in [documentation](
-  http://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a000212040.htm)
-  @return output returns result of the attrn value supplied, or -1 and log
-    message if err.
-
-  @version 9.2
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 98}
-**/
-
 %macro mf_getattrn(
     libds
     ,attr
@@ -669,37 +320,6 @@ or %index(&pgm,/tests/testteardown)
     %let rc=%sysfunc(close(&dsid));
   %end;
 %mend mf_getattrn;
-/**
-  @file
-  @brief Returns the engine type of a SAS library
-  @details Usage:
-
-      %put %mf_getengine(SASHELP);
-
-  returns:
-  > V9
-
-  A note is also written to the log.  The credit for this macro goes to the
-  contributors of Chris Hemedingers blog [post](
-  http://blogs.sas.com/content/sasdummy/2013/06/04/find-a-sas-library-engine/)
-
-  @param [in] libref Library reference (also accepts a 2 level libds ref).
-
-  @return output returns the library engine (uppercase) for the FIRST library
-    encountered.
-
-  @note will only return the FIRST library engine - for concatenated
-    libraries, with different engines, inconsistent results may be encountered.
-
-  @version 9.2
-  @author Allan Bowe
-
-  <h4> Related Macros </h4>
-  @li mf_getxengine.sas
-
-**/
-/** @cond */
-
 %macro mf_getengine(libref
 )/*/STORE SOURCE*/;
   %local dsid engnum rc engine;
@@ -721,33 +341,6 @@ or %index(&pgm,/tests/testteardown)
   %upcase(&engine)
 
 %mend mf_getengine;
-
-/** @endcond */
-/**
-  @file
-  @brief Returns the size of a file in bytes.
-  @details Provide full path/filename.extension to the file, eg:
-
-      %put %mf_getfilesize(fpath=C:\temp\myfile.txt);
-
-  or, provide a libds value as follows:
-
-      data x;do x=1 to 100000;y=x;output;end;run;
-      %put %mf_getfilesize(libds=work.x,format=yes);
-
-  Which gives:
-
-  > 2mb
-
-  @param [in] fpath= Full path and filename.  Provide this OR the libds value.
-  @param [in] libds= (0) Library.dataset value (assumes library is BASE engine)
-  @param [in] format= (NO) Set to yes to apply sizekmg. format
-
-  @returns bytes
-
-  @version 9.2
-  @author Allan Bowe
-**/
 
 %macro mf_getfilesize(fpath=,libds=0,format=NO
 )/*/STORE SOURCE*/;
@@ -787,32 +380,6 @@ or %index(&pgm,/tests/testteardown)
   %end;
 
 %mend mf_getfilesize ;
-/**
-  @file
-  @brief Returns a distinct list of formats from a table
-  @details Reads the dataset header and returns a distinct list of formats
-  applied.
-
-        %put NOTE- %mf_getfmtlist(sashelp.prdsale);
-        %put NOTE- %mf_getfmtlist(sashelp.shoes);
-        %put NOTE- %mf_getfmtlist(sashelp.demographics);
-
-  returns:
-
-      DOLLAR $CHAR W MONNAME
-      $CHAR BEST DOLLAR
-      BEST Z $CHAR COMMA PERCENTN
-
-  @param [in] libds Two part library.dataset reference.
-
-  <h4> SAS Macros </h4>
-  @li mf_getfmtname.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_getfmtlist(libds
 )/*/STORE SOURCE*/;
 /* declare local vars */
@@ -847,33 +414,6 @@ or %index(&pgm,/tests/testteardown)
 /* send them out without spaces or quote markers */
 %do;%unquote(&out)%end;
 %mend mf_getfmtlist;
-/**
-  @file
-  @brief Extracts a format name from a fully defined format
-  @details Converts formats in like $thi3. and th13.2 $THI and TH.
-  Usage:
-
-      %put %mf_getfmtname(8.);
-      %put %mf_getfmtname($4.);
-      %put %mf_getfmtname(comma14.10);
-
-  Returns:
-
-  > W
-  > $CHAR
-  > COMMA
-
-  Note that system defaults are inferred from the values provided.
-
-  @param [in] fmt The fully defined format. If left blank, nothing is returned.
-
-  @returns The name (without width or decimal) of the format.
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_getfmtname(fmt
 )/*/STORE SOURCE*/ /minoperator mindelimiter=' ';
 
@@ -891,60 +431,12 @@ or %index(&pgm,/tests/testteardown)
 /* send them out without spaces or quote markers */
 %do;%unquote(%upcase(&fmt))%end;
 %mend mf_getfmtname;
-/**
-  @file
-  @brief Retrieves the current branch from a local GIT repo
-  @details In a local git repository, the current branch is always available in
-  the `.git/HEAD` file in a format like this:  `ref: refs/heads/master`
-
-  This macro simply reads the file and returns the last word (eg `master`).
-
-  Example usage:
-
-      %let gitdir=%sysfunc(pathname(work))/core;
-      %let repo=https://github.com/sasjs/core;
-      %put source clone rc=%sysfunc(GITFN_CLONE(&repo,&gitdir));
-
-      %put The current branch is %mf_getgitbranch(&gitdir);
-
-  @param [in] gitdir The directory containing the GIT repository
-
-  <h4> SAS Macros </h4>
-  @li mf_readfile.sas
-
-  <h4> Related Macros </h4>
-  @li mp_gitadd.sas
-  @li mp_gitlog.sas
-  @li mp_gitreleaseinfo.sas
-  @li mp_gitstatus.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_getgitbranch(gitdir
 )/*/STORE SOURCE*/;
 
   %scan(%mf_readfile(&gitdir/.git/HEAD),-1)
 
 %mend mf_getgitbranch;
-/**
-  @file
-  @brief retrieves a key value pair from a control dataset
-  @details By default, control dataset is work.mp_setkeyvalue.  Usage:
-
-      %mp_setkeyvalue(someindex,22,type=N)
-      %put %mf_getkeyvalue(someindex)
-
-
-  @param [in] key Provide a key on which to perform the lookup
-  @param [in] libds= (work.mp_setkeyvalue) The library.dataset which holds the
-    parameters
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_getkeyvalue(key,libds=work.mp_setkeyvalue
 )/*/STORE SOURCE*/;
 %local ds dsid key valc valn type rc;
@@ -961,30 +453,6 @@ or %index(&pgm,/tests/testteardown)
 %end;
 %else %put %str(ERR)OR: Unable to find key &key in ds &libds;
 %mend mf_getkeyvalue;
-/**
-  @file mf_getplatform.sas
-  @brief Returns platform specific variables
-  @details Enables platform specific variables to be returned
-
-      %put %mf_getplatform();
-
-  returns one of:
-
-  @li SASMETA
-  @li SASVIYA
-  @li SASJS
-  @li BASESAS
-
-  @param [in] switch the param for which to return a platform specific variable
-
-  <h4> SAS Macros </h4>
-  @li mf_mval.sas
-  @li mf_trimstr.sas
-
-  @version 9.4 / 3.4
-  @author Allan Bowe
-**/
-
 %macro mf_getplatform(switch
 )/*/STORE SOURCE*/;
 %local a b c;
@@ -1036,36 +504,6 @@ or %index(&pgm,/tests/testteardown)
   %mf_trimstr(%sysfunc(getoption(servicesbaseurl)),/)
 %end;
 %mend mf_getplatform;
-/**
-  @file
-  @brief Adds custom quotes / delimiters to a  delimited string
-  @details Can be used in open code, eg as follows:
-
-      %put %mf_getquotedstr(blah   blah  blah);
-
-  which returns:
-> 'blah','blah','blah'
-
-  Alternatively:
-
-      %put %mf_getquotedstr(these words are double quoted,quote=D)
-
-  for:
-> "these","words","are","double","quoted"
-
-  @param [in] in_str The unquoted, spaced delimited string to transform
-  @param [in] dlm= (,) The delimeter to be applied to the output (default comma)
-  @param [in] indlm= ( ) The delimeter used for the input (default is space)
-  @param [in] quote= (S) The quote mark to apply (S=Single, D=Double, N=None).
-    If any other value than uppercase S or D is supplied, then that value will
-    be used as the quoting character.
-  @return output returns a string with the newly quoted / delimited output.
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
-
 %macro mf_getquotedstr(IN_STR
   ,DLM=%str(,)
   ,QUOTE=S
@@ -1093,28 +531,6 @@ or %index(&pgm,/tests/testteardown)
   &buffer
 
 %mend mf_getquotedstr;
-/**
-  @file mf_getschema.sas
-  @brief Returns the database schema of a SAS library
-  @details Usage:
-
-      %put %mf_getschema(MYDB);
-
-  returns:
-  > dbo
-
-  @param [in] libref Library reference (also accepts a 2 level libds ref).
-
-  @return output returns the library schema for the FIRST library encountered
-
-  @note will only return the FIRST library schema - for concatenated
-    libraries, with different schemas, inconsistent results may be encountered.
-
-  @version 9.2
-  @author Allan Bowe
-  @cond
-**/
-
 %macro mf_getschema(libref
 )/*/STORE SOURCE*/;
   %local dsid vnum rc schema;
@@ -1135,45 +551,6 @@ or %index(&pgm,/tests/testteardown)
   &schema
 
 %mend mf_getschema;
-
-/** @endcond */
-/**
-  @file
-  @brief Assigns and returns an unused fileref
-  @details  Using the native approach for assigning filerefs fails as some
-  procedures (such as proc http) do not recognise the temporary names (starting
-  with a hash), returning a message such as:
-
-  > ERROR 22-322: Expecting a name.
-
-  This macro works by attempting a random fileref (with a prefix), seeing if it
-  is already assigned, and if not - returning the fileref.
-
-  If your process can accept filerefs with the hash (#) prefix, then set
-  `prefix=0` to revert to the native approach - which is significantly faster
-  when there are a lot of filerefs in a session.
-
-  Use as follows:
-
-      %let fileref1=%mf_getuniquefileref();
-      %let fileref2=%mf_getuniquefileref(prefix=0);
-      %put &fileref1 &fileref2;
-
-  which returns filerefs similar to:
-
-> _7432233 #LN00070
-
-  @param [in] prefix= (_) first part of fileref. Remember that filerefs can only
-    be 8 characters, so a 7 letter prefix would mean `maxtries` should be 10.
-    if using zero (0) as the prefix, a native assignment is used.
-  @param [in] maxtries= (1000) the last part of the libref. Must be an integer.
-  @param [in] lrecl= (32767) Provide a default lrecl with which to initialise
-    the generated fileref.
-
-  @version 9.2
-  @author Allan Bowe
-  @sasjslint {"noBannedStrings": false}
-**/
 
 %macro mf_getuniquefileref(prefix=_,maxtries=1000,lrecl=32767);
   %local rc fname;
@@ -1198,32 +575,6 @@ or %index(&pgm,/tests/testteardown)
     %put unable to find available fileref after &maxtries attempts;
   %end;
 %mend mf_getuniquefileref;
-/**
-  @file
-  @brief Returns an unused libref
-  @details Use as follows:
-
-      libname mclib0 (work);
-      libname mclib1 (work);
-      libname mclib2 (work);
-
-      %let libref=%mf_getuniquelibref();
-      %put &=libref;
-
-  which returns:
-
-> mclib3
-
-  A blank value is returned if no usable libname is determined.
-
-  @param [in] prefix= (mclib) first part of the returned libref. As librefs can
-    be as long as 8 characters, a maximum length of 7 characters is premitted
-    for this prefix.
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_getuniquelibref(prefix=mc);
   %local x maxtries;
 
@@ -1252,56 +603,9 @@ or %index(&pgm,/tests/testteardown)
   %put %str(ERR)OR- Try reducing the prefix or deleting some libraries!;
   0
 %mend mf_getuniquelibref;
-/**
-  @file mf_getuniquename.sas
-  @brief Returns a shortened (32 char) GUID as a valid SAS name
-  @details Use as follows:
-
-      %let myds=%mf_getuniquename();
-      %put &=myds;
-
-  which returns:
-
-> MCc59c750610321d4c8bf75faadbcd22
-
-  @param [in] prefix= (MC) Sets a prefix for the new name
-
-  @version 9.3
-  @author Allan Bowe
-**/
-
-
 %macro mf_getuniquename(prefix=MC);
 &prefix.%substr(%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32-%length(&prefix))
 %mend mf_getuniquename;
-/**
-  @file
-  @brief Returns a userid according to session context
-  @details In a workspace session, a user is generally represented by <code>
-    &sysuserid</code> or <code>SYS_COMPUTE_SESSION_OWNER</code> if it exists.
-    A visible compute owner takes precedence over <code>_metaperson</code>,
-    followed by <code>_sasjs_username</code> and <code>&sysuserid</code>.
-    The owner variable's integrity depends on the session and its caller;
-    local macro variables can affect resolution.
-    In a Stored Process session, <code>&sysuserid</code>
-    resolves to a system account (default=sassrv) and instead there are several
-    metadata username variables to choose from (_metauser, _metaperson
-    ,_username, _secureusername).  The OS account is represented by
-    <code> _secureusername</code> whilst the metadata account is under <code>
-    _metaperson</code>.
-
-        %let user= %mf_getUser();
-        %put &user;
-
-  @return SYS_COMPUTE_SESSION_OWNER (if present)
-  @return _METAPERSON (if present and no compute owner; domain removed)
-  @return _SASJS_USERNAME (if present and no compute owner or metaperson)
-  @return SYSUSERID (otherwise or if _METAPERSON is empty)
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_getuser(
 )/*/STORE SOURCE*/;
   %local user;
@@ -1321,38 +625,6 @@ or %index(&pgm,/tests/testteardown)
   %quote(&user)
 
 %mend mf_getuser;
-/**
-  @file
-  @brief Retrieves a value from a dataset. Returned value is fetched from the
-  'fetchobs=' record (row 1 by default), after applying the optional filter.
-  Returns a vartype-specific missing value if no row is returned. Character
-  results are macro-quoted to prevent macro triggers from being executed.
-  Use %unquote when trusted returned text must be interpreted as SAS or macro
-  syntax.
-
-  @details Be sure to <code>%quote()</code> your where clause.  Example usage:
-
-      %put %mf_getvalue(sashelp.class,name,filter=%quote(age=15));
-      %put %mf_getvalue(sashelp.class,name);
-
-  <h4> SAS Macros </h4>
-  @li mf_getvartype.sas
-
-  <h4> Related Macros </h4>
-  @li mp_setkeyvalue.sas
-
-  @param [in] libds dataset to query
-  @param [in] variable the variable which contains the value to return.
-  @param [in] filter= (1) contents of where clause
-  @param [in] fetchobs= (1) observation to fetch. NB: Filter applies first.
-  @param [in] warn= (0) Set to 1 to raise a w@rning log message on attempt to
-                read past end of the input dataset.
-
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_getvalue(libds,variable,filter=1,fetchobs=1,warn=0
 )/*/STORE SOURCE*/;
   %local dsid rc vartype result;
@@ -1407,31 +679,6 @@ or %index(&pgm,/tests/testteardown)
   %end;
 
 %mend mf_getvalue;
-/**
-  @file
-  @brief Returns number of variables in a dataset
-  @details Useful to identify those renagade datasets that have no columns!
-  Can also be used to count for numeric, or character columns
-
-      %put Number of Variables=%mf_getvarcount(sashelp.class);
-      %put Character Variables=%mf_getvarcount(sashelp.class,typefilter=C);
-      %put Numeric Variables = %mf_getvarcount(sashelp.class,typefilter=N);
-
-  returns:
-  > Number of Variables=4
-
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] typefilter= (A) Filter for certain types of column.  Valid values:
-    @li A Count All columns
-    @li C Count Character columns only
-    @li N Count Numeric columns only
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_getvarcount(libds,typefilter=A
 )/*/STORE SOURCE*/;
   %local dsid nvars rc outcnt x;
@@ -1456,41 +703,6 @@ or %index(&pgm,/tests/testteardown)
   %end;
   &outcnt
 %mend mf_getvarcount;
-/**
-  @file
-  @brief Returns the format of a variable
-  @details Uses varfmt function to identify the format of a particular variable.
-  Usage:
-
-      data test;
-        format str1 $1.  num1 datetime19.;
-        str2='hello mum!'; num2=666;
-        stop;
-      run;
-      %put %mf_getVarFormat(test,str1);
-      %put %mf_getVarFormat(work.test,num1);
-      %put %mf_getVarFormat(test,str2,force=1);
-      %put %mf_getVarFormat(work.test,num2,force=1);
-      %put %mf_getVarFormat(test,renegade);
-
-  returns:
-
-      $1.
-      DATETIME19.
-      $10.
-      8.
-      NOTE: Variable renegade does not exist in test
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] var Variable name for which a format should be returned
-  @param [in] force= (0) Set to 1 to supply a default if the variable has no
-    format
-  @returns outputs format
-
-  @author Allan Bowe
-  @version 9.2
-**/
-
 %macro mf_getvarformat(libds /* two level ds name */
       , var /* variable name from which to return the format */
       , force=0
@@ -1529,35 +741,6 @@ or %index(&pgm,/tests/testteardown)
   /* Return variable format */
   &vformat
 %mend mf_getvarformat;
-/**
-  @file
-  @brief Returns the length of a variable
-  @details Uses varlen function to identify the length of a particular variable.
-  Usage:
-
-      data test;
-        format str $1.  num datetime19.;
-        stop;
-      run;
-      %put %mf_getVarLen(test,str);
-      %put %mf_getVarLen(work.test,num);
-      %put %mf_getVarLen(test,renegade);
-
-  returns:
-
-      1
-      8
-      NOTE: Variable renegade does not exist in test
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] var Variable name for which a length should be returned
-  @returns outputs length
-
-  @author Allan Bowe
-  @version 9.2
-
-**/
-
 %macro mf_getvarlen(libds /* two level ds name */
       , var /* variable name from which to return the length */
 )/*/STORE SOURCE*/;
@@ -1585,39 +768,6 @@ or %index(&pgm,/tests/testteardown)
   /* Return variable format */
   &vlen
 %mend mf_getvarlen;
-/**
-  @file
-  @brief Returns dataset variable list direct from header
-  @details WAY faster than dictionary tables or sas views, and can
-    also be called in macro logic (is pure macro). Can be used in open code,
-    eg as follows:
-
-        %put List of Variables=%mf_getvarlist(sashelp.class);
-
-  returns:
-  > List of Variables=Name Sex Age Height Weight
-
-  For a seperated list of column values:
-
-        %put %mf_getvarlist(sashelp.class,dlm=%str(,),quote=double);
-
-  returns:
-  > "Name","Sex","Age","Height","Weight"
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] dlm= ( ) Provide a delimiter (eg comma or space) to separate the
-    variables
-  @param [in] quote= (none) use either DOUBLE or SINGLE to quote the results
-  @param [in] typefilter= (A) Filter for certain types of column.  Valid values:
-    @li A Return All columns
-    @li C Return Character columns
-    @li N Return Numeric columns
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_getvarlist(libds
       ,dlm=%str( )
       ,quote=no
@@ -1659,37 +809,6 @@ or %index(&pgm,/tests/testteardown)
   %end;
   %do;%unquote(&outvar)%end;
 %mend mf_getvarlist;
-/**
-  @file
-  @brief Returns the position of a variable in dataset (varnum attribute).
-  @details Uses varnum function to determine position.
-
-Usage:
-
-    data work.test;
-      format str $1.  num datetime19.;
-      stop;
-    run;
-    %put %mf_getVarNum(work.test,str);
-    %put %mf_getVarNum(work.test,num);
-    %put %mf_getVarNum(work.test,renegade);
-
-returns:
-
-  > 1
-
-  > 2
-
-  > NOTE: Variable renegade does not exist in test
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] var Variable name for which a position should be returned
-
-  @author Allan Bowe
-  @version 9.2
-
-**/
-
 %macro mf_getvarnum(libds /* two level ds name */
       , var /* variable name from which to return the format */
 )/*/STORE SOURCE*/;
@@ -1717,31 +836,6 @@ returns:
     &vnum.
 
 %mend mf_getvarnum;
-/**
-  @file
-  @brief Returns variable type - Character (C) or Numeric (N)
-  @details
-Usage:
-
-      data test;
-        length str $1.  num 8.;
-        stop;
-      run;
-      %put %mf_getvartype(test,str);
-      %put %mf_getvartype(work.test,num);
-
-
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] var the variable name to be checked
-  @return output returns C or N depending on variable type.  If variable
-    does not exist then a blank is returned and a note is written to the log.
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_getvartype(libds /* two level name */
       , var /* variable name from which to return the type */
 )/*/STORE SOURCE*/;
@@ -1769,32 +863,6 @@ Usage:
   /* Return variable type */
   &vtype
 %mend mf_getvartype;
-/**
-  @file
-  @brief Returns the engine type of a SAS fileref
-  @details Queries sashelp.vextfl to get the xengine value.
-  Usage:
-
-      filename feng temp;
-      %put %mf_getxengine(feng);
-
-  returns:
-  > TEMP
-
-  @param [in] fref The fileref to check
-
-  @returns The XENGINE value in sashelp.vextfl. A fileref that has a row there
-    but no XENGINE value - including a fileref that is not assigned - returns
-    an empty string; 0 is returned only when sashelp.vextfl cannot be opened.
-
-  @version 9.2
-  @author Allan Bowe
-
-  <h4> Related Macros </h4>
-  @li mf_getengine.sas
-
-**/
-
 %macro mf_getxengine(fref
 )/*/STORE SOURCE*/;
   %local dsid engnum rc engine;
@@ -1814,27 +882,6 @@ Usage:
   &engine
 
 %mend mf_getxengine;
-/**
-  @file
-  @brief Increments a macro variable
-  @details Useful outside of do-loops - will increment a macro variable every
-  time it is called.
-
-  Example:
-
-      %let cnt=1;
-      %put We have run %mf_increment(cnt) lines;
-      %put Now we have run %mf_increment(cnt) lines;
-      %put There are %mf_increment(cnt) lines in total;
-
-  @param [in] macro_name The name of the macro variable to increment
-  @param [in] incr= (1) The amount to add or subtract to the macro
-
-  <h4> Related Files </h4>
-  @li mf_increment.test.sas
-
-**/
-
 %macro mf_increment(macro_name,incr=1);
 
   /* iterate the value */
@@ -1843,51 +890,12 @@ Usage:
   &&&macro_name
 
 %mend mf_increment;
-/**
-  @file mf_isblank.sas
-  @brief Checks whether a macro variable is empty (blank)
-  @details Simply performs:
-
-      %sysevalf(%superq(param)=,boolean)
-
-  Usage:
-
-      %put %mf_isblank(&var);
-
-  inspiration:
-  https://support.sas.com/resources/papers/proceedings09/022-2009.pdf
-
-  @param [in] Param VALUE to be checked
-
-  @return output returns 1 (if blank) else 0
-
-  @version 9.2
-**/
-
 %macro mf_isblank(param
 )/*/STORE SOURCE*/;
 
   %sysevalf(%superq(param)=,boolean)
 
 %mend mf_isblank;
-/**
-  @file
-  @brief Checks whether a path is a valid directory
-  @details
-  Usage:
-
-      %let isdir=%mf_isdir(/tmp);
-
-  With thanks and full credit to Andrea Defronzo -
-  https://www.linkedin.com/in/andrea-defronzo-b1a47460/
-
-  @param [in] path Full path of the file/directory to be checked
-
-  @return output returns 1 if path is a directory, 0 if it is not
-
-  @version 9.2
-**/
-
 %macro mf_isdir(path
 )/*/STORE SOURCE*/;
   %local rc did is_directory fref_t;
@@ -1904,27 +912,6 @@ Usage:
   &is_directory
 
 %mend mf_isdir;
-/**
-  @file
-  @brief Returns 1 for digits 0-9 with an optional leading minus, else 0
-  @details At least one digit is required. An empty argument or a minus sign
-    alone returns 0. Decimals, exponents and other punctuation return 0.
-    Normal SAS macro argument whitespace handling applies.
-
-  If you'd like support for this, then do raise an issue (or even better, a
-  pull request!)
-
-  Usage:
-
-      %put %mf_isint(1) returns 1;
-      %put %mf_isint(1.1) returns 0;
-      %put %mf_isint(%str(1,1)) returns 0;
-
-  @param [in] arg input value to check
-
-  @version 9.2
-**/
-
 %macro mf_isint(arg
 )/*/STORE SOURCE*/;
 
@@ -1946,42 +933,6 @@ Usage:
   %else %do;1%end;
 
 %mend mf_isint;
-/**
-  @file
-  @brief Checks whether a string follows correct library.dataset format
-  @details Many macros in the core library accept a library.dataset parameter
-  referred to as 'libds'.  This macro validates the structure of that parameter,
-  eg:
-
-    @li 8 character libref?
-    @li 32 character dataset?
-    @li contains a period?
-
-  It does NOT check whether the dataset exists, or if the library is assigned.
-  The expression matches through the absolute end of the value: a trailing
-  newline is rejected.  When the macro argument is supplied unquoted, SAS
-  macro processing strips a trailing LF before the value is validated, so
-  such a call is accepted; a macro-quoted trailing LF survives as a masked
-  byte and is rejected.
-
-  Usage:
-
-      %put %mf_islibds(work.something)=1;
-      %put %mf_islibds(nolib)=0;
-      %put %mf_islibds(badlibref.ds)=0;
-      %put %mf_islibds(w.t.f)=0;
-
-  @param [in] libds The string to be checked
-
-  @return output Returns 1 if libds is valid, 0 if it is not
-
-  <h4> Related Macros </h4>
-  @li mf_islibds.test.sas
-  @li mp_validatecol.sas
-
-  @version 9.2
-**/
-
 %macro mf_islibds(libds
 )/*/STORE SOURCE*/;
 
@@ -1991,22 +942,6 @@ Usage:
 %sysfunc(prxmatch(&regex,&libds))
 
 %mend mf_islibds;
-/**
-  @file
-  @brief Returns physical location of various SAS items
-  @details Returns the location of the PlatformObjectFramework tools, or the
-    Viya configuration directory.  Usage:
-
-      %put %mf_loc(POF); %*location of PlatformObjectFramework tools;
-
-  @param [in] loc The item to locate, eg:
-    @li PLATFORMOBJECTFRAMEWORK (or POF)
-    @li VIYACONFIG
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_loc(loc);
 %let loc=%upcase(&loc);
 %local root;
@@ -2025,23 +960,6 @@ Usage:
 %end;
 
 %mend mf_loc;
-/**
-  @file
-  @brief Returns a mime type from a file extension
-  @details Provide a file extension and get a mime type.
-    The mappings were derived from this source:
-    https://svn.apache.org/repos/asf/httpd/httpd/trunk/docs/conf/mime.types
-
-
-
-  @param [in] ext The file extension (unquoted)
-  @return output The mime type
-
-  @version 9.2
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 82}
-**/
-
 %macro mf_mimetype(
     ext
 )/*/STORE SOURCE*/ /minoperator mindelimiter=' ';
@@ -2462,20 +1380,6 @@ Usage:
 %else %do;%str(application/octet-stream)%end;
 
 %mend mf_mimetype;
-/**
-  @file
-  @brief Creates a directory, including any intermediate directories
-  @details Works on windows and unix environments via dcreate function.
-Usage:
-
-    %mf_mkdir(/some/path/name)
-
-
-  @param [in] dir Relative or absolute pathname.  Unquoted.
-  @version 9.2
-
-**/
-
 %macro mf_mkdir(dir
 )/*/STORE SOURCE*/;
 
@@ -2529,81 +1433,15 @@ Usage:
   %end;
   /* exit quietly if directory did exist.*/
 %mend mf_mkdir;
-/**
-  @file mf_mval.sas
-  @brief Returns a macro variable value if the variable exists
-  @details
-  Use this macro to avoid repetitive use of `%if %symexist(MACVAR) %then`
-  type logic.
-  Usage:
-
-      %if %mf_mval(maynotexist)=itdid %then %do;
-
-  @param [in] var The macro variable NAME to return the (possible) value for
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mf_mval(var);
   %if %symexist(&var) %then %do;
     %superq(&var)
   %end;
 %mend mf_mval;
-/**
-  @file
-  @brief Returns number of logical (undeleted) observations.
-  @details Beware - will not work on external database tables!
-  Is just a convenience macro for calling <code> %mf_getattrn()</code>.
-
-        %put Number of observations=%mf_nobs(sashelp.class);
-
-  <h4> SAS Macros </h4>
-  @li mf_getattrn.sas
-
-  @param [in] libds library.dataset
-
-  @return output returns result of the attrn value supplied, or log message
-    if err.
-
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_nobs(libds
 )/*/STORE SOURCE*/;
   %mf_getattrn(&libds,NLOBS)
 %mend mf_nobs;
-/**
-  @file
-  @brief Reads the first line of a file using pure macro
-  @details Reads the first line of a file and returns it.  Future versions may
-  read each line into a macro variable array.
-
-  Generally, reading data into macro variables is not great as certain
-  nonprintable characters (such as CR, LF) may be dropped in the conversion.
-
-    Usage:
-
-        %mf_writefile(&_sasjs_work/myfile.txt,l1=some content,l2=more content)
-
-        %put %mf_readfile(&_sasjs_work/myfile.txt);
-
-
-  @param [in] fpath Full path to file to be read
-
-  <h4> Related Macros </h4>
-  @li mf_deletefile.sas
-  @li mf_writefile.sas
-  @li mf_readfile.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-/** @cond */
-
 %macro mf_readfile(fpath
 )/*/STORE SOURCE*/;
 %local fref rc fid fcontent;
@@ -2638,32 +1476,6 @@ Usage:
 %let rc=%sysfunc(filename(&fref));
 
 %mend mf_readfile;
-/** @endcond */
-/**
-  @file mf_trimstr.sas
-  @brief Removes character(s) from the end, if they exist
-  @details If the designated characters exist at the end of the string, they
-  are removed
-
-        %put %mf_trimstr(/blah/,/); * /blah;
-        %put %mf_trimstr(/blah/,h); * /blah/;
-        %put %mf_trimstr(/blah/,h/);* /bla;
-
-  <h4> SAS Macros </h4>
-
-
-  @param [in] basestr The string to be modified
-  @param [in] trimstr The string to be removed from the end of `basestr`, if it
-    exists
-
-  @return output returns result with the value of `trimstr` removed from the end
-
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_trimstr(basestr,trimstr);
 %local baselen trimlen trimval;
 
@@ -2697,18 +1509,6 @@ Usage:
 %end;
 
 %mend mf_trimstr;
-/**
-  @file
-  @brief Creates a unique ID based on system time in friendly format
-  @details format = YYYYMMDD_HHMMSSmmm_<sysjobid>_<3randomDigits>
-
-        %put %mf_uid();
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mf_uid(
 )/*/STORE SOURCE*/;
   %local today now;
@@ -2718,40 +1518,6 @@ Usage:
   &today._&now._&sysjobid._%sysevalf(%sysfunc(ranuni(0))*999,CEIL)
 
 %mend mf_uid;
-/**
-  @file
-  @brief Checks if a set of macro variables exist AND contain values.
-  @details Reports a failure in the log and returns 0.  It never aborts: an
-  mf_ macro returns a value, and ending the step here would leave the caller
-  unable to see that value or to report the failure itself.
-  Usage:
-
-      %let var1=x;
-      %let var2=y;
-      %put %mf_verifymacvars(var1 var2);
-
-  Returns:
-  > 1
-
-  @param [in] verifyvars Space separated list of macro variable names
-  @param [in] makeupcase= (NO) Set to YES to convert all variable VALUES to
-    uppercase.
-  @param [in] mAbort= (SOFT) Retained for backwards compatibility.  The macro
-    no longer aborts on any value - a failure is written to the log and 0 is
-    returned, so the caller decides what to do with it.
-
-  @note will not be able to verify the following variables due to
-    naming clash!
-      - verifyVars
-      - verifyVar
-      - verifyIterator
-      - makeUpcase
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_verifymacvars(
     verifyVars  /* list of macro variable NAMES */
     ,makeUpcase=NO  /* set to YES to make all the variable VALUES uppercase */
@@ -2783,34 +1549,6 @@ Usage:
   1
 
 %mend mf_verifymacvars;
-/**
-  @file
-  @brief Returns words that are in both string 1 and string 2
-  @details  Compares two space separated strings and returns the words that are
-  in both.
-
-  If either string is empty, nothing is returned.
-
-  Usage:
-
-      %put %mf_wordsinstr1andstr2(
-        Str1=blah sss blaaah brah bram boo
-        ,Str2=   blah blaaah brah ssss
-      );
-
-  returns:
-  > blah blaaah brah
-
-  @param [in] str1= () string containing words to extract
-  @param [in] str2= () used to compare with the extract string
-
-  @note CASE SENSITIVE!
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_wordsinstr1andstr2(
   Str1= /* string containing words to extract */
   ,Str2= /* used to compare with the extract string */
@@ -2831,35 +1569,6 @@ Usage:
 /* send out the result without any surrounding whitespace */
 %do;&outvar%end;
 %mend mf_wordsinstr1andstr2;
-/**
-  @file
-  @brief Returns words that are in string 1 but not in string 2
-  @details  Compares two space separated strings and returns the words that are
-  in the first but not in the second.
-
-  Note - case sensitive!
-
-  If str1 is empty, nothing is returned.  If str2 is empty, all the words in
-  str1 are returned.
-
-  Usage:
-
-      %let x= %mf_wordsinstr1butnotstr2(
-        Str1=blah sss blaaah brah bram boo
-        ,Str2=   blah blaaah brah ssss
-      );
-
-  returns:
-  > sss bram boo
-
-  @param [in] str1= () String containing words to extract
-  @param [in] str2= () Used to compare with the extract string
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mf_wordsinstr1butnotstr2(
   Str1= /* string containing words to extract */
   ,Str2= /* used to compare with the extract string */
@@ -2880,40 +1589,6 @@ Usage:
 /* send out the result without any surrounding whitespace */
 %do;&outvar%end;
 %mend mf_wordsinstr1butnotstr2;
-/**
-  @file
-  @brief Creates a text file using pure macro
-  @details Creates a text file of up to 10 lines.  If further lines are
-    desired, feel free to [create an issue](
-    https://github.com/sasjs/core/issues/new), or make a pull request!
-
-    The use of PARMBUFF was considered for this macro, but it would have made
-    things problematic for writing lines containing commas.
-
-    Usage:
-
-        %mf_writefile(&_sasjs_work/myfile.txt,l1=some content,l2=more content)
-        data _null_;
-          infile "&_sasjs_work/myfile.txt";
-          input;
-          list;
-        run;
-
-  @param [in] fpath Full path to file to be created or appended to
-  @param [in] mode= (O) Available options are A or O as follows:
-    @li A APPEND mode, writes new records after the current end of the file.
-    @li O OUTPUT mode, writes new records from the beginning of the file.
-  @param [in] l1= () First line
-  @param [in] l2= () Second line (etc through to l10)
-
-  <h4> Related Macros </h4>
-  @li mf_writefile.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-/** @cond */
-
 %macro mf_writefile(fpath,mode=O,l1=,l2=,l3=,l4=,l5=,l6=,l7=,l8=,l9=,l10=
 )/*/STORE SOURCE*/;
 %local fref rc fid i total_lines;
@@ -2946,70 +1621,6 @@ Usage:
 %let rc=%sysfunc(filename(&fref));
 
 %mend mf_writefile;
-/** @endcond */
-/**
-  @file
-  @brief abort gracefully according to context
-  @details Configures an abort mechanism according to site specific policies or
-    the particulars of an environment.  For instance, can stream custom
-    results back to the client in an STP Web App context, or completely stop
-    in the case of a batch run.  For STP sessions
-
-  The method used varies according to the context.  Important points:
-
-  @li should not use endsas or abort cancel in 9.4m3 WIN environments as this
-    can cause hung multibridge sessions and result in a frozen STP server
-  @li The use of endsas in 9.4m6+ windows environments for POST requests to the
-    STP server can result in an empty response body
-  @li should not use endsas in viya 3.5 as this destroys the session and cannot
-    fetch results (although both mv_getjoblog.sas and the @sasjs/adapter will
-    recognise this and fetch the log of the parent session instead)
-  @li STP environments must finish cleanly to avoid the log being sent to
-    _webout.  To assist with this, we also run stpsrvset('program error', 0)
-    and set SYSCC=0.
-    Where possible, we take a unique "soft abort" approach - we open a macro
-    but don't close it!  This works everywhere EXCEPT inside a \%include inside
-    a macro.  For that, we recommend you use mp_include.sas to perform the
-    include, and then call \%mp_abort(mode=INCLUDE) from the source program (ie,
-    OUTSIDE of the top-parent macro).
-    The soft abort has become ineffective in 9.4m6 WINDOWS environments.  We are
-    currently investigating approaches to deal with this.
-
-
-  @param [in] mac= (mp_abort.sas) To contain the name of the calling macro. Do
-    not use &sysmacroname as this will always resolve to MP_ABORT.
-  @param [out] msg= message to be returned
-  @param [in] iftrue= (1=1) Condition under which the macro should be executed
-  @param [in] errds= (work.mp_abort_errds) There is no clean way to end a
-    process within a %include called within a macro.  Furthermore, there is no
-    way to test if a macro is called within a %include.  To handle this
-    particular scenario, the %include should be switched for the mp_include.sas
-    macro.
-    This provides an indicator that we are running a macro within a \%include
-    (`_SYSINCLUDEFILEDEVICE`) and allows us to provide a dataset with the abort
-    values (msg, mac).
-    We can then run an abort cancel FILE to stop the include running, and pass
-    the dataset back to the calling program to run a regular \%mp_abort().
-    The dataset will contain the following fields:
-    @li iftrue (1=1)
-    @li msg (the message)
-    @li mac (the mac param)
-
-  @param [in] mode= (REGULAR) If mode=INCLUDE then the &errds dataset is checked
-    for an abort status.
-    Valid values:
-    @li REGULAR (default)
-    @li INCLUDE
-
-  @version 9.4
-  @author Allan Bowe
-
-  <h4> Related Macros </h4>
-  @li mp_include.sas
-
-  @cond
-**/
-
 %macro mp_abort(mac=mp_abort.sas, msg=, iftrue=%str(1=1)
   , errds=work.mp_abort_errds
   , mode=REGULAR
@@ -3253,13 +1864,6 @@ and %superq(SYSPROCESSNAME) ne %str(Compute Server)
       endsas;
     %end;
     %else %do;
-      /**
-        * endsas kills 9.4m3 deployments by orphaning multibridges.
-        * Abort variants are ungraceful (non zero return code)
-        * This approach lets SAS run silently until the end :-)
-        * Caution - fails when called within a %include within a macro
-        * Use mp_include() to handle this.
-        */
       filename skip temp;
       data _null_;
         file skip;
@@ -3295,84 +1899,6 @@ and %superq(SYSPROCESSNAME) ne %str(Compute Server)
 %end;
 %mend mp_abort;
 
-/** @endcond */
-/**
-  @file
-  @brief Apply leading blanks to align numbers vertically in a char variable
-  @details This is particularly useful when storing numbers (as character) that
-  need to be sorted.
-
-  It works by splitting the number left and right of the decimal place, and
-  aligning it accordingly.  A temporary variable is created as part of this
-  process (which is automatically dropped)
-
-  The macro can be used only in data step, eg as follows:
-
-      data _null_;
-        length myvar $50;
-        do i=1 to 1000 by 50;
-          if mod(i,2)=0 then j=ranuni(0)*i*100;
-          else j=i*100;
-
-          %mp_aligndecimal(myvar,width=7)
-
-          leading_spaces=length(myvar)-length(cats(myvar));
-          putlog +leading_spaces myvar;
-        end;
-      run;
-
-  The generated code will look something like this:
-
-      length aligndp4e49996 $7;
-      if index(myvar,'.') then do;
-        aligndp4e49996=cats(scan(myvar,1,'.'));
-        aligndp4e49996=right(aligndp4e49996);
-        myvar=aligndp4e49996!!'.'!!cats(scan(myvar,2,'.'));
-      end;
-      else do;
-        aligndp4e49996=myvar;
-        aligndp4e49996=right(aligndp4e49996);
-        myvar=aligndp4e49996;
-      end;
-      drop aligndp4e49996;
-
-  Results (myvar variable):
-
-                0.7683559324
-              122.8232796
-            99419.50552
-            42938.5143414
-              763.3799189
-            15170.606073
-            15083.285773
-            85443.198707
-          2022999.2251
-            12038.658867
-          1350582.6734
-            52777.258221
-            11723.347628
-            33101.268376
-          6181622.8603
-          7390614.0669
-            73384.537893
-          1788362.1016
-          2774586.2219
-          7998580.8415
-
-
-  @param [in] var The (data step, character) variable to modify
-  @param [in] width= (8) The number of characters BEFORE the decimal point
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-
-  <h4> Related Programs </h4>
-  @li mp_aligndecimal.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_aligndecimal(var,width=8);
 
   %local tmpvar;
@@ -3391,39 +1917,6 @@ and %superq(SYSPROCESSNAME) ne %str(Compute Server)
   drop &tmpvar;
 
 %mend mp_aligndecimal;
-/**
-  @file
-  @brief Append (concatenate) two or more files.
-  @details Will append one more more `appendrefs` (filerefs) to a `baseref`.
-  Uses a binary mechanism, so will work with any file type.  For that reason -
-  use with care!   And supply your own trailing carriage returns in each file..
-
-  Usage:
-
-        filename tmp1 temp;
-        filename tmp2 temp;
-        filename tmp3 temp;
-        data _null_; file tmp1; put 'base file';
-        data _null_; file tmp2; put 'append1';
-        data _null_; file tmp3; put 'append2';
-        run;
-        %mp_appendfile(baseref=tmp1, appendrefs=tmp2 tmp3)
-
-
-  @param [in] baseref= (0) Fileref of the base file (should exist)
-  @param [in] appendrefs= (0) One or more filerefs to be appended to the base
-    fileref.  Space separated.
-
-  @version 9.2
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mp_binarycopy.sas
-
-
-**/
-
 %macro mp_appendfile(
   baseref=0,
   appendrefs=0
@@ -3448,86 +1941,10 @@ and %superq(SYSPROCESSNAME) ne %str(Compute Server)
 %end;
 
 %mend mp_appendfile;
-/**
-  @file
-  @brief Apply a set of formats to a table
-  @details Applies a set of formats to the metadata of one or more SAS datasets.
-    Can be used to migrate formats from one table to another.  The input table
-    must contain the following columns:
-
-    @li lib - the libref of the table to be updated
-    @li ds - the dataset to be updated
-    @li var - the variable to be updated
-    @li fmt - the format to apply.  Missing or default ($CHAR, 8.) formats are
-      ignored.
-
-  The macro will abort in the following scenarios:
-
-    @li Libref not assigned
-    @li Dataset does not exist
-    @li Input table contains null or invalid values
-
-  Example usage:
-
-      data work.example;
-        set sashelp.prdsale;
-        format _all_ clear;
-      run;
-
-      %mp_getcols(sashelp.prdsale,outds=work.cols)
-
-      data work.cols2;
-        set work.cols;
-        lib='WORK';
-        ds='EXAMPLE';
-        var=name;
-        fmt=format;
-        keep lib ds var fmt;
-      run;
-
-      %mp_applyformats(work.cols2)
-
-  @param [in] inds The input dataset containing the formats to apply (and where
-    to apply them).  Example structure:
-  |LIB:$8.|DS:$32.|VAR:$32.|FMT:$49.|
-  |---|---|---|---|
-  |`WORK `|`EXAMPLE `|`ACTUAL `|`DOLLAR12.2 `|
-  |`WORK `|`EXAMPLE `|`COUNTRY `|`$CHAR10. `|
-  |`WORK `|`EXAMPLE `|`DIVISION `|`$CHAR10. `|
-  |`WORK `|`EXAMPLE `|`MONTH `|`MONNAME3. `|
-  |`WORK `|`EXAMPLE `|`PREDICT `|`DOLLAR12.2 `|
-  |`WORK `|`EXAMPLE `|`PRODTYPE `|`$CHAR10. `|
-  |`WORK `|`EXAMPLE `|`PRODUCT `|`$CHAR10. `|
-  |`WORK `|`EXAMPLE `|`QUARTER `|`8. `|
-  |`WORK `|`EXAMPLE `|`REGION `|`$CHAR10. `|
-  |`WORK `|`EXAMPLE `|`YEAR `|`8. `|
-
-  @param [out] errds= (0) Provide a libds reference here to export the
-    diagnostic messages to a table.  In this case, they will not be printed
-    to the log.
-
-  <h4> SAS Macros </h4>
-  @li mf_getengine.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mf_nobs.sas
-  @li mp_validatecol.sas
-
-  <h4> Related Macros </h4>
-  @li mp_getformats.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_applyformats(inds,errds=0
 )/*/STORE SOURCE*/;
 %local outds liblist i engine lib msg ;
 
-/**
-  * Validations
-  */
 proc sort data=&inds;
   by lib ds var fmt;
 run;
@@ -3604,9 +2021,6 @@ quit;
 
 %if %mf_nobs(&outds)>0 %then %return;
 
-/**
-  * Validations complete - now apply the actual formats!
-  */
 %let fref=%mf_getuniquefileref();
 data _null_;
   set &inds;
@@ -3628,41 +2042,6 @@ run;
 %end;
 
 %mend mp_applyformats;
-/**
-  @file
-  @brief Generic assertion
-  @details Useful in the context of writing sasjs tests.  The results of the
-  test are _appended_ to the &outds. table.
-
-  Example usage:
-
-      %mp_assert(iftrue=(1=1),
-        desc=Obviously true
-      )
-
-      %mp_assert(iftrue=(1=0),
-        desc=Will fail
-      )
-
-  @param [in] iftrue= (1=1) A condition where, if true, the test is a PASS.
-  Else, the test is a fail.
-
-  @param [in] desc= (Testing observations) The user provided test description
-  @param [out] outds= (work.test_results) The output dataset to contain the
-  results.  If it does not exist, it will be created, with the following format:
-  |TEST_DESCRIPTION:$256|TEST_RESULT:$5|TEST_COMMENTS:$256|
-  |---|---|---|
-  |User Provided description|PASS|Dataset &inds contained ALL columns|
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mddl_assert.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_assert(iftrue=(1=1),
   desc=0,
   outds=work.test_results
@@ -3690,65 +2069,6 @@ run;
   quit;
 
 %mend mp_assert;
-/**
-  @file
-  @brief Asserts the existence (or not) of columns
-  @details Useful in the context of writing sasjs tests.  The results of the
-  test are _appended_ to the &outds. table.
-
-  Example usage:
-
-      %mp_assertcols(sashelp.class,
-        cols=name age sex,
-        test=ALL,
-        desc=check all columns exist
-      )
-
-      %mp_assertcols(sashelp.class,
-        cols=a b c,
-        test=NONE
-      )
-
-      %mp_assertcols(sashelp.class,
-        cols=age depth,
-        test=ANY
-      )
-
-  <h4> SAS Macros </h4>
-  @li mddl_assert.sas
-  @li mf_getuniquename.sas
-  @li mf_existds.sas
-  @li mf_existvarlist.sas
-  @li mf_getvarlist.sas
-  @li mf_wordsinstr1butnotstr2.sas
-  @li mp_abort.sas
-
-
-  @param [in] inds The input library.dataset to test for values
-  @param [in] cols= (0) The list of columns to check for
-  @param [in] desc= (0) The user provided test description
-  @param [in] test= (ALL) The test to apply.  Valid values are:
-    @li ALL - Test is a PASS if ALL columns exist in &inds
-    @li ANY - Test is a PASS if ANY of the columns exist in &inds - including
-      when all of them do
-    @li NONE - Test is a PASS if NONE of the columns exist in &inds
-  @param [out] outds= (work.test_results) The output dataset to contain the
-  results.  If it does not exist, it will be created, with the following format:
-  |TEST_DESCRIPTION:$256|TEST_RESULT:$5|TEST_COMMENTS:$256|
-  |---|---|---|
-  |User Provided description|PASS|Dataset &inds contained ALL columns|
-
-
-  <h4> Related Macros </h4>
-  @li mp_assertdsobs.sas
-  @li mp_assertcolvals.sas
-  @li mp_assertdsobs.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_assertcols(inds,
   cols=0,
   test=ALL,
@@ -3786,9 +2106,6 @@ run;
     )
   %end;
 
-  /**
-    * now do the actual test!
-    */
   %local result;
   %if %mf_existVarList(&inds,&cols)=1 %then %let result=ALL;
   %else %do;
@@ -3840,67 +2157,6 @@ run;
   drop table &rsds;
 
 %mend mp_assertcols;
-/**
-  @file
-  @brief Asserts the values in a column
-  @details Useful in the context of writing sasjs tests.  The results of the
-  test are _appended_ to the &outds. table.
-
-  Example usage:
-
-      data work.checkds;
-        do checkval='Jane','James','Jill';
-          output;
-        end;
-      run;
-      %mp_assertcolvals(sashelp.class.name,
-        checkvals=work.checkds.checkval,
-        desc=At least one value has a match,
-        test=ANYVAL
-      )
-
-      data work.check;
-        do val='M','F';
-          output;
-        end;
-      run;
-      %mp_assertcolvals(sashelp.class.sex,
-        checkvals=work.check.val,
-        desc=All values have a match,
-        test=ALLVALS
-      )
-
-  <h4> SAS Macros </h4>
-  @li mddl_assert.sas
-  @li mf_existds.sas
-  @li mf_getuniquename.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-
-
-  @param [in] indscol The input library.dataset.column to test for values
-  @param [in] checkvals= (0) A library.dataset.column value containing a UNIQUE
-    list of values to be compared against the source (indscol).
-  @param [in] desc= (Testing observations) The user provided test description
-  @param [in] test= (ALLVALS) The test to apply.  Valid values are:
-    @li ALLVALS - Test is a PASS if ALL values have a match in checkvals
-    @li ANYVAL - Test is a PASS if at least 1 value has a match in checkvals
-    @li NOVAL - Test is a PASS if there are NO matches in checkvals
-  @param [out] outds= (work.test_results) The output dataset to contain the
-  results.  If it does not exist, it will be created, with the following format:
-  |TEST_DESCRIPTION:$256|TEST_RESULT:$5|TEST_COMMENTS:$256|
-  |---|---|---|
-  |User Provided description|PASS|Column &indscol contained ALL target vals|
-
-
-  <h4> Related Macros </h4>
-  @li mp_assertdsobs.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_assertcolvals(indscol,
   checkvals=0,
   test=ALLVALS,
@@ -4014,53 +2270,6 @@ run;
   drop table &rsds;
 
 %mend mp_assertcolvals;
-/**
-  @file
-  @brief Asserts the number of observations in a dataset
-  @details Useful in the context of writing sasjs tests.  The results of the
-  test are _appended_ to the &outds. table.
-
-  Example usage:
-
-      %mp_assertdsobs(sashelp.class) %* tests if any observations are present;
-
-      %mp_assertdsobs(sashelp.class,test=ATLEAST 10) %* pass if >9 obs present;
-
-      %mp_assertdsobs(sashelp.class,test=ATMOST 20) %* pass if <21 obs present;
-
-
-  @param [in] inds input dataset to test for presence of observations
-  @param [in] desc= (Testing observations) The user provided test description
-  @param [in] test= (HASOBS) The test to apply.  Valid values are:
-    @li HASOBS - Test is a PASS if the input dataset has any observations
-    @li EMPTY - Test is a PASS if input dataset is empty
-    @li EQUALS [integer] - Test passes if row count matches the provided integer
-    @li ATLEAST [integer] - Test passes if row count is more than or equal to
-      the provided integer
-    @li ATMOST [integer] - Test passes if row count is less than or equal to
-      the provided integer
-  @param [out] outds= (work.test_results) The output dataset to contain the
-  results.  If it does not exist, it will be created, with the following format:
-  |TEST_DESCRIPTION:$256|TEST_RESULT:$5|TEST_COMMENTS:$256|
-  |---|---|---|
-  |User Provided description|PASS|Dataset &inds has XX obs|
-
-  <h4> SAS Macros </h4>
-  @li mddl_assert.sas
-  @li mf_getuniquename.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-
-  <h4> Related Macros </h4>
-  @li mp_assertcolvals.sas
-  @li mp_assert.sas
-  @li mp_assertcols.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_assertdsobs(inds,
   test=HASOBS,
   desc=Testing observations,
@@ -4137,51 +2346,6 @@ run;
   drop table &ds;
 
 %mend mp_assertdsobs;
-/**
-  @file
-  @brief Assert model and optionally check key under OBS= and FIRSTOBS=
-  @details Compares column names, types and lengths exactly, independent of
-  column order, case, formats and labels. The model dataset can be empty.
-  When key= is supplied and columns match, key components must be nonmissing
-  and composite keys unique within the caller's OBS= and FIRSTOBS= limits.
-  Limits can hide missing or duplicate keys. A blank key= skips key validation.
-  An empty dataset has no duplicate or missing keys.
-
-  One PASS or FAIL row is appended to outds. Missing datasets and invalid key
-  columns produce FAIL. The macro does not sort or intentionally modify inputs.
-  SASAUTOS installations must include the ddl folder for mddl_assert.
-  Dataset names must use ordinary V7 member names, not name literals.
-  Unqualified dataset names refer to WORK. OUTDS must identify a distinct
-  dataset and must not alias either input through a libref, filesystem link,
-  view or other storage mapping. Dataset options are not
-  accepted. Direct overlaps, malformed dataset names and name literals are
-  rejected with a diagnostic in the SAS log and nonzero SYSCC, without
-  appending a result row. Physical aliases are not detected.
-
-  Example:
-
-      %mp_assertmodel(work.actual,base=work.expected,key=id region,
-        desc=Checking the output model)
-
-  @param [in] inds Input dataset to check
-  @param [in] base= Reference dataset defining the expected columns
-  @param [in] key= Space-separated V7 key columns checked within OBS= and
-    FIRSTOBS= limits; blank skips key validation
-  @param [in] desc= (Testing dataset model) Description for the result row
-  @param [out] outds= (work.test_results) Assertion results dataset
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mddl_assert.sas
-  @li mp_validatecol.sas
-
-  <h4> Related Macros </h4>
-  @li mp_assert.sas
-  @li mp_assertcols.sas
-
-  @version 9.4
-  @author SASjs
-**/
 %macro mp_assertmodel(inds,base=,key=,desc=Testing dataset model,
     outds=work.test_results);
   %local result comments tmp keylist missvars
@@ -4331,76 +2495,6 @@ run;
     delete %scan(&tmp,2,.);
   quit;
 %mend mp_assertmodel;
-/**
-  @file
-  @brief Used to capture scope leakage of macro variables
-  @details
-
-  A common 'difficult to detect' bug in macros is where a nested macro
-  over-writes variables in a higher level macro.
-
-  This assertion takes a snapshot of the macro variables before and after
-  a macro invocation.  Differences are captured in the `&outds` table. This
-  makes it easy to detect whether any macro variables were modified or
-  changed.
-
-  The following variables are NOT tested (as they are known, global variables
-  used in SASjs):
-
-  @li _SASJS_FUNCTIONS
-
-  Global variables are initialised in mp_init.sas - which will also trigger
-  "strict mode" in your SAS session.  Whilst this is a default in SASjs
-  produced apps, if you prefer not to use this mode, simply instantiate the
-  following variable to prevent the macro from running:  `_SASJS_INIT`
-
-  Example usage:
-
-      %mp_assertscope(SNAPSHOT)
-
-      %let oops=I did it again;
-
-      %mp_assertscope(COMPARE,
-        desc=Checking macro variables against previous snapshot
-      )
-
-  This macro is designed to work alongside `sasjs test` - for more information
-  about this facility, visit [cli.sasjs.io/test](https://cli.sasjs.io/test).
-
-  @param [in] action (SNAPSHOT) The action to take.  Valid values:
-    @li SNAPSHOT - take a copy of the current macro variables
-    @li COMPARE - compare the current macro variables against previous values
-  @param [in] scope= (GLOBAL) The scope of the variables to be checked.  This
-    corresponds to the values in the SCOPE column in `sashelp.vmacro`.
-  @param [in] desc= (Testing scope leakage) The user provided test description
-  @param [in] ignorelist= Provide a list of macro variable names to ignore from
-    the comparison
-  @param [in,out] scopeds= (work.mp_assertscope) The dataset to contain the
-    scope snapshot
-  @param [out] outds= (work.test_results) The output dataset to contain the
-  results.  If it does not exist, it will be created, with the following format:
-  |TEST_DESCRIPTION:$256|TEST_RESULT:$5|TEST_COMMENTS:$256|
-  |---|---|---|
-  |User Provided description|PASS|No out of scope variables created or modified|
-
-  <h4> SAS Macros </h4>
-  @li mddl_assert.sas
-  @li mf_getuniquename.sas
-  @li mf_getquotedstr.sas
-  @li mp_init.sas
-
-  <h4> Related Macros </h4>
-  @li mp_assert.sas
-  @li mp_assertcols.sas
-  @li mp_assertcolvals.sas
-  @li mp_assertdsobs.sas
-  @li mp_assertscope.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_assertscope(action,
   desc=Testing Scope Leakage,
   scope=GLOBAL,
@@ -4408,11 +2502,6 @@ run;
   ignorelist=,
   outds=work.test_results
 )/*/STORE SOURCE*/;
-/**
-  * this sets up the global vars, it will also enter STRICT mode.  If this
-  * behaviour is not desired, simply initiate the following global macro
-  * variable to prevent the macro from running: _SASJS_INIT
-  */
 %mp_init()
 
 %local ds test_result test_comments del add mod ilist;
@@ -4482,51 +2571,6 @@ run;
 %end;
 
 %mend mp_assertscope;
-/**
-  @file
-  @brief Convert a file to/from base64 format
-  @details Creates a new version of a file either encoded or decoded using
-  Base64.  Inspired by this post by Michael Dixon:
-  https://support.selerity.com.au/hc/en-us/articles/223345708-Tip-SAS-and-Base64
-
-  Usage:
-
-        filename tmp temp;
-        data _null_;
-          file tmp;
-          put 'base ik ally';
-        run;
-        %mp_base64copy(inref=tmp, outref=myref, action=ENCODE)
-
-        data _null_;
-          infile myref;
-          input;
-          put _infile_;
-        run;
-
-        %mp_base64copy(inref=myref, outref=mynewref, action=DECODE)
-
-        data _null_;
-          infile mynewref;
-          input;
-          put _infile_;
-        run;
-
-  @param [in] inref= (0) Fileref of the input file (should exist)
-  @param [out] outref= (0) Output fileref. If it does not exist, it is created.
-  @param [in] action= (ENCODE) The action to take. Valid values:
-    @li ENCODE - Convert the file to base64 format
-    @li DECODE - Decode the file from base64 format
-
-  @version 9.2
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-
-
-**/
-
 %macro mp_base64copy(
   inref=0,
   outref=0,
@@ -4599,48 +2643,6 @@ run;
 %end;
 
 %mend mp_base64copy;
-/**
-  @file
-  @brief Copy any file using binary input / output streams
-  @details Reads in a file byte by byte and writes it back out.  Is an
-  os-independent method to copy files.  In case of naming collision, the
-  default filerefs can be modified.
-  Note that if you have a new enough version of SAS, and you don't need features
-  such as APPEND, you may be better of using the fcopy() function instead.
-
-        %mp_binarycopy(inloc="/home/me/blah.txt", outref=_webout)
-
-  To append to a file, use the mode option, eg:
-
-      filename tmp1 temp;
-      filename tmp2 temp;
-      data _null_;
-        file tmp1;
-        put 'stacking';
-      run;
-
-      %mp_binarycopy(inref=tmp1, outref=tmp2, mode=APPEND)
-      %mp_binarycopy(inref=tmp1, outref=tmp2, mode=APPEND)
-
-
-  @param [in] inloc= () quoted "path/and/filename.ext" of the file to be copied
-  @param [out] outloc= () quoted "path/and/filename.ext" of the file to create
-  @param [in] inref= (____in) If provided, this fileref takes precedence over
-    the `inloc` parameter
-  @param [out] outref= (____in) If provided, this fileref takes precedence
-    over the `outloc` parameter.  It must already exist!
-  @param [in] mode= (CREATE) Valid values:
-    @li CREATE - Create the file (even if it already exists)
-    @li APPEND - Append to the file (don't overwrite)
-  @param [in] iftrue= (1=1)
-    Supply a condition for which the macro should be executed
-
-  @returns nothing
-
-  @version 9.2
-
-**/
-
 %macro mp_binarycopy(
     inloc=           /* full path and filename of the object to be copied */
     ,outloc=          /* full path and filename of object to be created */
@@ -4679,81 +2681,6 @@ run;
     filename &outref clear;
   %end;
 %mend mp_binarycopy;
-/**
-  @file
-  @brief Splits a file of ANY SIZE by reference to a search string.
-  @details Provide a fileref and a search string to chop off part of a file.
-
-  Works by reading in the file byte by byte, then marking the beginning and end
-  of each matched string, before finally doing the chop.
-
-  Choose whether to keep the FIRST or the LAST section of the file.  Optionally,
-  use an OFFSET to fix the precise chop point.
-
-  Usage:
-
-      %let src="%sysfunc(pathname(work))/file.txt";
-      %let str=Chop here!;
-      %let out1="%sysfunc(pathname(work))/file1.txt";
-      %let out2="%sysfunc(pathname(work))/file2.txt";
-      %let out3="%sysfunc(pathname(work))/file3.txt";
-      %let out4="%sysfunc(pathname(work))/file4.txt";
-
-      data _null_;
-        file &src;
-        put "startsection&str.endsection";
-      run;
-
-      %mp_chop(&src, matchvar=str, keep=FIRST, outfile=&out1)
-      %mp_chop(&src, matchvar=str, keep=LAST, outfile=&out2)
-      %mp_chop(&src, matchvar=str, keep=FIRST, matchpoint=END, outfile=&out3)
-      %mp_chop(&src, matchvar=str, keep=LAST, matchpoint=END, outfile=&out4)
-
-      filename results (&out1 &out2 &out3 &out4);
-      data _null_;
-        infile results;
-        input;
-        list;
-      run;
-
-  Results:
-    @li `startsection`
-    @li `Chop here!endsection`
-    @li `startsectionChop here!`
-    @li `endsection`
-
-  For more examples, see mp_chop.test.sas
-
-  @param [in] infile The QUOTED path to the file on which to perform the chop
-  @param [in] matchvar= () Macro variable NAME containing the string to split by
-  @param [in] matchpoint= (START) Valid values:
-    @li START - chop at the beginning of the string in `matchvar`.
-    @li END - chop at the end of the string in `matchvar`.
-  @param [in] offset= (0) An adjustment to the precise chop location, by
-    by reference to the `matchpoint`. Should be a positive or negative integer.
-  @param [in] keep= (FIRST) Valid values:
-    @li FIRST - keep the section of the file before the chop
-    @li LAST - keep the section of the file after the chop
-  @param [in] mdebug= (0) Set to 1 to provide macro debugging
-  @param [out] outfile= (0)
-    Optional QUOTED path to the adjusted output file (avoids
-    overwriting the first file).
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-
-  <h4> Related Macros </h4>
-  @li mp_gsubfile.sas
-  @li mp_replace.sas
-  @li mp_chop.test.sas
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mp_chop(infile,
   matchvar=,
   matchpoint=START,
@@ -4874,32 +2801,6 @@ run;
 %put &sysmacroname took %sysevalf(%sysfunc(datetime())-&dttm) seconds to run;
 
 %mend mp_chop;
-/**
-  @file
-  @brief Fixes embedded cr / lf / crlf in CSV
-  @details CSVs will sometimes contain lf or crlf within quotes (eg when
-  saved by excel).  When the termstr is ALSO lf or crlf that can be tricky
-  to process using SAS defaults.
-  This macro converts any csv to follow the convention of a windows excel file,
-  applying CRLF line endings and converting embedded cr and crlf to lf.
-
-  Usage:
-
-      fileref mycsv "/path/your/csv";
-      %mp_cleancsv(in=mycsv,out=/path/new.csv)
-
-  @param [in] in= (NOTPROVIDED)
-    Provide path or fileref to input csv. If a period is
-    found, it is assumed to be a file.
-  @param [in] out= (NOTPROVIDED) Output path or fileref to output csv.
-    If a period is found, it is assumed to be a file.
-  @param [in] qchar= ('22'x) Quote char - hex code 22 is the double quote.
-
-  @version 9.2
-  @author Allan Bowe
-  @cond
-**/
-
 %macro mp_cleancsv(in=NOTPROVIDED,out=NOTPROVIDED,qchar='22'x);
 %if "&in"="NOTPROVIDED" or "&out"="NOTPROVIDED" %then %do;
   %put %str(ERR)OR: Please provide valid input (&in) & output (&out) locations;
@@ -4910,11 +2811,7 @@ run;
 %if %index(&in,.) %then %let in="&in";
 %if %index(&out,.) %then %let out="&out";
 
-/**
-  * convert all cr and crlf within quotes to lf
-  * convert all other cr or lf to crlf
-  */
-  data _null_;
+data _null_;
     infile &in recfm=n ;
     file &out recfm=n;
     retain isq iscrlf 0 qchar &qchar;
@@ -4952,47 +2849,6 @@ run;
     end;
   run;
 %mend mp_cleancsv;
-/** @endcond */
-/**
-  @file mp_cntlout.sas
-  @brief Creates a cntlout dataset in a consistent format
-  @details The dataset produced by proc format in the cntlout option will vary
-  according to its contents.
-
-  When dealing with formats from an ETL perspective (eg in [Data Controller for
-  SAS](https://datacontroller.io)), it is important that the output dataset
-  has a consistent model (and compariable values).
-
-  This macro makes use of mddl_sas_cntlout.sas to provide the consistent model,
-  and will left-align the start and end values when dealing with numeric ranges
-  to enable consistency when checking for differences.
-
-  usage:
-
-      %mp_cntlout(libcat=yourlib.cat,cntlout=work.formatexport)
-
-  @param [in] libcat The library.catalog reference
-  @param [in] fmtlist= (0) provide a space separated list of specific formats to
-    extract
-  @param [in] iftrue= (1=1) A condition under which the macro should be executed
-  @param [out] cntlout= (work.fmtextract) Libds reference for the output dataset
-
-  <h4> SAS Macros </h4>
-  @li mddl_sas_cntlout.sas
-  @li mf_getuniquename.sas
-  @li mp_aligndecimal.sas
-
-  <h4> Related Macros </h4>
-  @li mf_getvarformat.sas
-  @li mp_getformats.sas
-  @li mp_loadformat.sas
-  @li mp_ds2fmtds.sas
-
-  @version 9.2
-  @author Allan Bowe
-  @cond
-**/
-
 %macro mp_cntlout(
   iftrue=(1=1)
   ,libcat=
@@ -5046,43 +2902,6 @@ proc sql;
 drop table &ddlds,&cntlds;
 
 %mend mp_cntlout;
-/** @endcond */
-/**
-  @file
-  @brief A macro to recursively copy a directory
-  @details Performs a recursive directory listing then works from top to bottom
-    copying files and creating subdirectories.
-
-  Usage:
-
-      %let rootdir=%sysfunc(pathname(work))/demo;
-      %let copydir=%sysfunc(pathname(work))/demo_copy;
-      %mf_mkdir(&rootdir)
-      %mf_mkdir(&rootdir/subdir)
-      %mf_mkdir(&rootdir/subdir/subsubdir)
-      data "&rootdir/subdir/example.sas7bdat";
-      run;
-
-      %mp_copyfolder(&rootdir,&copydir)
-
-  @param [in] source Unquoted path to the folder to copy from.
-  @param [out] target Unquoted path to the folder to copy to.
-  @param [in] copymax= (MAX) Set to a positive integer to indicate the level of
-    subdirectory copy recursion - eg 3, to go `./3/levels/deep`.  For unlimited
-    recursion, set to MAX.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mf_isdir.sas
-  @li mf_mkdir.sas
-  @li mp_abort.sas
-  @li mp_dirlist.sas
-
-  <h4> Related Macros </h4>
-  @li mp_copyfolder.test.sas
-
-**/
-
 %macro mp_copyfolder(source,target,copymax=MAX);
 
   %mp_abort(iftrue=(%mf_isdir(&source)=0)
@@ -5131,40 +2950,6 @@ drop table &ddlds,&cntlds;
   drop table work.&tempds;
 
 %mend mp_copyfolder;
-/**
-  @file mp_createconstraints.sas
-  @brief Creates constraints
-  @details Takes the output from mp_getconstraints.sas as input
-
-        proc sql;
-        create table work.example(
-          TX_FROM float format=datetime19.,
-          DD_TYPE char(16),
-          DD_SOURCE char(2048),
-          DD_SHORTDESC char(256),
-          constraint pk primary key(tx_from, dd_type,dd_source),
-          constraint unq unique(tx_from, dd_type),
-          constraint nnn not null(DD_SHORTDESC)
-        );
-
-      %mp_getconstraints(lib=work,ds=example,outds=work.constraints)
-      %mp_deleteconstraints(inds=work.constraints,outds=dropped,execute=YES)
-      %mp_createconstraints(inds=work.constraints,outds=created,execute=YES)
-
-  @param [in] inds= (work.mp_getconstraints) The input table containing the
-    constraint info
-  @param [out] outds= (work.mp_createconstraints) A table containing the create
-    statements (create_statement column)
-  @param [in] execute= (NO) To actually create, use YES.
-
-  <h4> Related Files </h4>
-  @li mp_getconstraints.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_createconstraints(inds=mp_getconstraints
   ,outds=work.mp_createconstraints
   ,execute=NO
@@ -5201,44 +2986,6 @@ data &outds;
 run;
 
 %mend mp_createconstraints;
-/**
-  @file mp_csv2ds.sas
-  @brief Efficient import of arbitrary CSV using a dataset as template
-  @details Used to import relevant columns from a large CSV using
-  a dataset to provide the types and lengths.  Assumes that a header
-  row is provided, and datarows start on line 2.  Extra columns in
-  both the CSV and base dataset are ignored.
-
-  Usage:
-
-      filename mycsv temp;
-      data _null_;
-        file mycsv;
-        put 'name,age,nickname';
-        put 'John,48,Jonny';
-        put 'Jennifer,23,Jen';
-      run;
-
-      %mp_csv2ds(inref=mycsv,outds=myds,baseds=sashelp.class)
-
-
-  @param [in] inref= (0) Fileref to the CSV
-  @param [out] outds= (0) Output ds (lib.ds format)
-  @param [in] view= (NO) Set to YES or NO to determine whether the output
-    should be a view or not.  Default is NO (not a view).
-  @param [in] baseds= (0)
-    Template dataset on which to create the input statement.
-    Is used to determine types, lengths, and any informats.
-
-  @version 9.2
-  @author Allan Bowe
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_existds.sas
-
-**/
-
 %macro mp_csv2ds(inref=0,outds=0,baseds=0,view=NO);
 
 %mp_abort(iftrue=( &inref=0 )
@@ -5342,37 +3089,6 @@ data &outds
 run;
 
 %mend mp_csv2ds;
-/**
-  @file mp_deleteconstraints.sas
-  @brief Delete constraionts
-  @details Takes the output from mp_getconstraints.sas as input
-
-        proc sql;
-        create table work.example(
-          TX_FROM float format=datetime19.,
-          DD_TYPE char(16),
-          DD_SOURCE char(2048),
-          DD_SHORTDESC char(256),
-          constraint pk primary key(tx_from, dd_type,dd_source),
-          constraint unq unique(tx_from, dd_type),
-          constraint nnn not null(DD_SHORTDESC)
-        );
-
-      %mp_getconstraints(lib=work,ds=example,outds=work.constraints)
-      %mp_deleteconstraints(inds=work.constraints,outds=dropped,execute=YES)
-
-  @param [in] inds= (mp_getconstraints)
-    The input table containing constraint info
-  @param [out] outds= (mp_deleteconstraints)
-    Table containing the drop statements (drop_statement column)
-  @param [in] execute= (NO) `YES|NO` - default is NO. To actually drop, use YES.
-
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_deleteconstraints(inds=mp_getconstraints
   ,outds=mp_deleteconstraints
   ,execute=NO
@@ -5396,35 +3112,6 @@ data &outds;
 run;
 
 %mend mp_deleteconstraints;
-/**
-  @file
-  @brief A macro to delete a directory
-  @details Will delete all folder content (including subfolder content) and
-    finally, the folder itself.
-
-  Usage:
-
-      %let rootdir=%sysfunc(pathname(work))/demo;
-      %mf_mkdir(&rootdir)
-      %mf_mkdir(&rootdir/subdir)
-      %mf_mkdir(&rootdir/subdir/subsubdir)
-      data "&rootdir/subdir/example.sas7bdat";
-      run;
-
-      %mp_deletefolder(&rootdir)
-
-  @param [in] folder Unquoted path to the folder to delete.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mf_isdir.sas
-  @li mp_dirlist.sas
-
-  <h4> Related Macros </h4>
-  @li mp_deletefolder.test.sas
-
-**/
-
 %macro mp_deletefolder(folder);
   /* proceed if valid directory */
   %if %mf_isdir(&folder)=1 %then %do;
@@ -5466,76 +3153,6 @@ run;
   %end;
   %else %put &sysmacroname: &folder: is not a valid / accessible folder. ;
 %mend mp_deletefolder;
-/**
-  @file
-  @brief Validates derived variable definitions, one row per rule
-  @details Reads a table of derived variable definitions and writes one row per
-  definition that breaks a rule, with the reason in REASON.  Nothing is
-  executed, no view is built and no target table is needed: the macro is a
-  scan of definitions, so it can run at submit time - or against any table of
-  expressions in a code scanning tool - long before the definitions are used.
-
-  The input is the shape a control table carries, which is the shape
-  mddl_derivedvars.sas creates:
-
-  @li VAR_NM - the name of the variable to create
-  @li VAR_TYPE - C or N
-  @li VAR_LEN - a positive integer, at most 32767 for character and 8 for
-    numeric
-  @li VAR_FMT - an optional format name
-  @li VAR_LOGIC - the expression, which must be a single expression with no
-    macro triggers and no comments, at most 4000 characters - the limit of the
-    statement buffer and of the control table, so a longer value would be cut
-    down silently
-  @li VAR_LABEL - optional, plain text of at most 256 characters.  A line
-    break is allowed and becomes a space when the label is used
-
-  Extra columns are ignored, so a caller can scan the control table itself, a
-  staged submission, or a table of expressions assembled from a program.
-
-  <h4>Why a function name is refused and a character is not</h4>
-
-  VAR_LOGIC is concatenated into a generated assignment, so an expression that
-  can submit a program of its own (DOSUBL) or reach the file system, the
-  environment or the macro symbol table is a way into the session.  Blocked
-  characters cannot cover that: BYTE(59) builds the semicolon at run time, so
-  a payload carries no blocked character in its source text - while the name of
-  the function it calls is part of the expression this scan reads, and cannot
-  be constructed.  Quoted literals are removed before the check, so a refused
-  word that is only data is not read as a call.
-
-  The refused names are DOSUBL, JAVAOBJ, JAVAMETA, SYMGET, SYMPUT, SYMPUTX,
-  SYSGET, GETOPTION, PATHNAME, FILEEXIST, FOPEN, FREAD, FGET, FCLOSE, DOPEN,
-  DREAD, DNUM, MOPEN, SLEEP, FILENAME, FDELETE, FCOPY, DCREATE and DLCREATE.
-  Add your own with denyfuncs=.
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-  @li mf_existvar.sas
-  @li mp_abort.sas
-
-  <h4> Related Macros </h4>
-  @li mp_derivedvars.sas
-  @li mddl_derivedvars.sas
-
-  @param [in] inds= The definitions to check
-  @param [out] outds= (work.dv_check) One row per definition that breaks a
-    rule: NAME (the upcased VAR_NM) and REASON.  Empty when every row is valid
-  @param [in] physlist= (0) Space separated list of the columns of the target
-    table, unquoted and case insensitive - what %mf_getvarlist(&libds) returns.
-    Supplied, a VAR_NM that collides with one of them is refused; when the
-    target is not at hand, leave it at 0 and that rule is not applied
-  @param [in] reserved= (0) Space separated list of names that may not be used
-  @param [in] denyfuncs= (0) Space separated list of further function names
-    to refuse, for a site that allows more of the SAS vocabulary than the
-    default.  Each entry must be a function name - letters, digits and
-    underscores - so the pattern the check builds stays a pattern of names
-
-  @version 1.0
-  @author 4GL Apps Ltd
-
-**/
-
 %macro mp_derivedvarcheck(inds=,
   outds=work.dv_check,
   physlist=0,
@@ -5666,107 +3283,6 @@ data &outds(keep=name reason);
 run;
 
 %mend mp_derivedvarcheck;
-/**
-  @file
-  @brief Generates the SAS statements that create derived variables
-  @details Derived (computed) variables are configured in a control table, one
-  row per variable.  The macro writes the statements that create them to a
-  fileref, so that callers can compose them into a view:
-
-      %mp_derivedvars(libds=&libds,control=perm.derived_vars,outref=dercode)
-      data work.vw_derived / view=work.vw_derived;
-        set &libds;
-        %include dercode;
-      run;
-
-  Alternatively pass outview= and the macro will build the view itself.
-
-  Building a view is what makes a derived variable filterable.  A WHERE
-  statement applies to the data set named on the SET statement, so it cannot
-  reference a variable created in the same data step:
-
-      data out;
-        set work.vw_derived;
-        where <filter>;
-      run;
-
-  Each variable produces two statements:
-
-      attrib REGION length=$21 label='REGION=<expression>' format=$21.;
-      REGION = <expression>;
-
-  Type and length are declared in the control table, so the result is
-  deterministic.
-
-  VAR_DEPS lists every input the expression uses - physical columns
-  and derived variables alike.  The order the statements are generated in is
-  the dependency order (variables with no unsatisfied dependency first, ties
-  broken by name), so a derived variable may build on another one without the
-  administrator maintaining a sequence number.  A cycle is rejected.
-
-  The declaration is checked against the expression: a derived variable that
-  is referenced must be declared, a declared name that is not referenced is an
-  error, and a declared name must be a column of the target table or a derived
-  variable defined for it.  Semicolons, macro triggers and comments are
-  rejected, so a row can only ever be an expression.
-
-  The field level rules are not here - they are in mp_derivedvarcheck, which
-  reads the same control table and writes one row per definition that breaks
-  one.  This macro adds the two checks that need the target table, and the
-  dependency graph, then generates the statements.
-
-  A derived variable may
-  not reuse the name of a physical column, and may not reference itself: an
-  intra-row calculation would imply a retained value, which depends on the
-  order rows happen to arrive in.
-
-  VAR_LABEL is optional.  When it is missing or blank, the label is the
-  variable name, an equals sign and the expression - so a reader can see both
-  what the column is and where it comes from.  A configured label replaces
-  that, and is used as given.
-
-  The control table is created by mddl_derivedvars.sas, and must carry LIBREF,
-  DSN, VAR_NM, VAR_DEPS, VAR_TYPE, VAR_LEN, VAR_FMT and VAR_LOGIC, with
-  VAR_LABEL optional.  Extra columns are ignored, but a control table that
-  holds several versions of the same VAR_NM - for example a bitemporal
-  TX_FROM / TX_TO pair - must be narrowed with where= (typically to the
-  current versions), because two rows with the same name are rejected as a
-  configuration error.
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-  @li mf_existvar.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarlist.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-  @li mp_derivedvarcheck.sas
-
-  <h4> Related Macros </h4>
-  @li mddl_derivedvars.sas
-
-  @param [in] libds= The target table (libref.dataset, lib must be assigned)
-  @param [in] control= The control table holding the variable definitions
-  @param [in] where= (0) Optional additional filter for the control table
-  @param [out] outref= (0) Fileref to receive the generated statements
-  @param [out] outvars= (work.derived_varlist) Dataset of derived variable names
-  @param [in] outview= (0) Optional two-level name for the derived view
-  @param [in] reserved= (0) Space separated list of names that may not be used
-  @param [in] abort= (YES) Set to NO to return the validation failures in
-    errds= instead of aborting - for tests, and for a caller that wants to
-    report every failure rather than the first.  No statement is generated
-    when any row is returned
-  @param [out] errds= (work.dv_errors) The validation failures when abort=NO:
-    one row per offending VAR_NM per rule broken, so a definition that breaks
-    two rules appears twice, with the rule in REASON.  Empty, not absent, when
-    the configuration is valid.  The cycle in VAR_DEPS is reported as a single
-    row, because one member identifies the cycle
-
-  @version 5.7
-  @author 4GL Apps Ltd
-
-**/
-
 %macro mp_derivedvars(libds=,
   control=,
   where=0,
@@ -5903,9 +3419,6 @@ run;
 proc append base=work.&ds_bad. data=work.&ds_dup.;
 run;
 
-/**
-  * The declared dependencies, one row per word
-  */
 data work.&ds_dep.;
   set work.&ds_byname.;
   length dep_nm $32;
@@ -5916,10 +3429,6 @@ data work.&ds_dep.;
   keep name dep_nm;
 run;
 
-/**
-  * The identifiers the expression actually references - quoted strings are
-  * removed first, so a name inside a literal is not mistaken for a reference
-  */
 data work.&ds_ref.;
   set work.&ds_byname.;
   length l $4000 tok $32;
@@ -6086,12 +3595,6 @@ run;
   ,msg=%str(Invalid derived variable configuration - &derived_err)
 )
 
-/**
-  * Dependency order.  The edges are between derived variables only - a
-  * physical column is available from the start.  Repeatedly take the variables
-  * whose derived inputs have all been placed, alphabetically within a round;
-  * if a round places nothing, what is left is a cycle.
-  */
 proc sql;
 create table work.&ds_edge. as
   select d.name as child, d.dep_nm as parent
@@ -6211,9 +3714,6 @@ proc sort data=work.&ds_srt.;
   by seq;
 run;
 
-/**
-  * Generate the attrib + assignment statements
-  */
 data _null_;
   file &outref;
   set work.&ds_srt.;
@@ -6270,48 +3770,6 @@ run;
 %end;
 
 %mend mp_derivedvars;
-/**
-  @file mp_dictionary.sas
-  @brief Creates a portal (libref) into the SQL Dictionary Views
-  @details Provide a libref and the macro will create a series of views against
-  each view in the special PROC SQL dictionary libref.
-
-  This is useful if you would like to visualise (navigate) the views in a SAS
-  client such as Base SAS, Enterprise Guide, or Studio (or [Data Controller](
-  https://datacontroller.io)).
-
-  It works by extracting the dictionary.dictionaries view into
-  YOURLIB.dictionaries, then uses that to create a YOURLIB.{viewName} for every
-  other dictionary.view, eg:
-
-      proc sql;
-      create view YOURLIB.columns as select * from dictionary.columns;
-
-  Usage:
-
-      libname demo "/lib/directory";
-      %mp_dictionary(lib=demo)
-
-  Or, to just create them in WORK:
-
-      %mp_dictionary()
-
-  If you'd just like to browse the dictionary data model, you can also check
-  out [this article](https://rawsas.com/dictionary-of-dictionaries/).
-
-  ![](https://user-images.githubusercontent.com/4420615/188278365-2987db97-0594-4a39-ac81-dbacdef5cdc8.png)
-
-  @param [in] lib= (WORK) The libref in which to create the views
-
-  <h4> Related Files </h4>
-  @li mp_dictionary.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 107}
-**/
-
 %macro mp_dictionary(lib=WORK)/*/STORE SOURCE*/;
   %local list i mem;
   proc sql noprint;
@@ -6323,81 +3781,6 @@ run;
   %end;
   quit;
 %mend mp_dictionary;
-/**
-  @file
-  @brief Returns all files and subdirectories within a specified parent
-  @details When used with getattrs=NO, is not OS specific (uses dopen / dread).
-
-  Usage:
-
-      %mp_dirlist(path=/some/location, outds=myTable, maxdepth=MAX)
-
-      %mp_dirlist(outds=cwdfileprops, getattrs=YES)
-
-      %mp_dirlist(fref=MYFREF)
-
-  Entries are classified with the dopen function alone.  The previous
-  implementation also used fopen - which blocks when the entry is a named pipe
-  (fifo), so a single fifo in a folder was enough to hang the whole session.
-  With getattrs=NO that hazard is gone; with getattrs=YES entries are opened to
-  read their attributes, so a fifo can still block that mode.
-
-  @note Symlinks are followed.  A symlink that points at one of its own parents
-  produces an endless path (a/b/link/b/link/...), so a browse service must
-  always pass a finite <code>maxdepth=</code>.
-
-  @param [in] path= (%sysfunc(pathname(work))) Path for which to return contents.
-    Pass a blank value to list the platform roots instead - the drives that
-    exist on Windows, / on Unix.
-  @param [in] fref= (0) Provide a DISK engine fileref as an alternative to PATH
-  @param [in] maxdepth= (0) Set to a positive integer to indicate the level of
-    subdirectory scan recursion - eg 3, to go `./3/levels/deep`.  For unlimited
-    recursion, set to MAX.
-  @param [in] maxobs= (0) Maximum number of rows to return.  Zero means no
-    limit.  Useful when the folder is expected to be huge and the caller only
-    needs a slice of it - no further levels are scanned once the cap is hit.
-  @param [in] showparent= (NO) By default, the initial parent directory is not
-    part of the results.  Set to YES to include it.  For this record only,
-    directory=filepath.
-  @param [out] outds= (work.mp_dirlist) The output dataset to create
-  @param [out] getattrs= (NO)  If getattrs=YES then the doptname / foptname
-    functions are used to scan all properties - any characters that are not
-    valid in a SAS name (v7) are simply stripped, and the table is transposed
-    so theat each property is a column and there is one file per row.  An
-    attempt is made to get all properties whether a file or folder, but some
-    files/folders cannot be accessed, and so not all properties can / will be
-    populated.
-  @param [in] level= (0) Ignored - retained so that callers of previous versions
-    do not break.  Recursion is now done in a loop rather than by re-invoking
-    the macro.
-
-  @returns outds contains the following variables:
-    - directory (containing folder)
-    - file_or_folder.  folder when it can be opened as a directory, file when
-      it is not a directory (or exists but is not readable, which the copy,
-      hash and zip tools treat as a file), and locked when it is listed but
-      cannot be opened at all - a broken link, for instance
-    - filepath (path/to/file.name)
-    - filename (just the file name)
-    - ext (.extension)
-    - msg (system message if any issues)
-    - level (depth of folder)
-    - OS SPECIFIC variables, if <code>getattrs=</code> is used.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mf_nobs.sas
-  @li mddl_dirlist.sas
-  @li mp_dropmembers.sas
-
-  <h4> Related Macros </h4>
-  @li mp_dirlist.test.sas
-
-  @version 9.2
-  @sasjslint {"maxLineLength": 128}
-**/
-
 %macro mp_dirlist(path=%sysfunc(pathname(work))
     , fref=0
     , outds=work.mp_dirlist
@@ -6721,30 +4104,6 @@ drop table work.__mp_dirlist_frontier, work.__mp_dirlist_level, &schema;
 quit;
 
 %mend mp_dirlist;
-/**
-  @file
-  @brief Creates a dataset containing distinct _formatted_ values
-  @details If no format is supplied, then the original value is used instead.
-    There is also a dependency on other macros within the Macro Core library.
-    Usage:
-
-        %mp_distinctfmtvalues(libds=sashelp.class,var=age,outvar=age,outds=test)
-
-  @param [in] libds= () input dataset
-  @param [in] var= (0) variable to get distinct values for
-  @param [out] outvar= (formatteed_value) variable to create.
-  @param [out] outds= (work.mp_distinctfmtvalues) dataset to create.
-  @param [in] varlen= (2000) length of variable to create
-
-  <h4> SAS Macros </h4>
-  @li mf_getvarformat.sas
-  @li mf_getvartype.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_distinctfmtvalues(
     libds=
     ,var=
@@ -6775,34 +4134,6 @@ quit;
         as &outvar length=&varlen
     from &libds;
 %mend mp_distinctfmtvalues;
-/**
-  @file
-  @brief Drops tables / views (if they exist) without warnings in the log
-  @details Useful for dropping tables when you're not sure they exist, or if
-  you are not sure whether they are a dataset or view.  Also efficient for
-  dropping multiple tables / views.
-
-  Example usage:
-
-      proc sql;
-      create table data1 as select * from sashelp.class;
-      create view view2 as select * from sashelp.class;
-      %mp_dropmembers(data1 view2, libref=WORK)
-
-
-  <h4> SAS Macros </h4>
-  @li mf_isblank.sas
-
-
-  @param [in] list space separated list of datasets / views, WITHOUT libref
-  @param [in] libref= (WORK) Note - you can only drop from one library at a time
-  @param [in] iftrue= (1=1) Conditionally drop tables, eg if &debug=N
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_dropmembers(
     list /* space separated list of datasets / views */
     ,libref=WORK  /* can only drop from a single library at a time */
@@ -6821,59 +4152,6 @@ quit;
     delete &list /mtype=view;
   run;
 %mend mp_dropmembers;
-/**
-  @file
-  @brief Create a CARDS file from a SAS dataset.
-  @details Uses dataset attributes to convert all data into datalines.
-    Running the generated file will rebuild the original dataset.  Includes
-    support for large decimals, binary data, PROCESSED_DTTM columns, and
-    alternative encoding.  If the input dataset is empty, the cards file will
-    still be created.
-
-    Additional support to generate a random sample and max rows.
-
-  Usage:
-
-      %mp_ds2cards(sashelp.class
-        , tgt_ds=work.class
-        , cards_file= "C:\temp\class.sas"
-        , showlog=NO
-        , maxobs=5
-      )
-
-  TODO:
-    - labelling the dataset
-    - explicity setting a unix LF
-    - constraints / indexes etc
-
-  @param [in] base_ds Should be two level - eg work.blah.  This is the table
-                  that is converted to a cards file.
-  @param [in] tgt_ds= Table that the generated cards file would create.
-    Optional - if omitted, will be same as BASE_DS.
-  @param [out] cards_file= ("%sysfunc(pathname(work))/cardgen.sas") Location in
-    which to write the (.sas) cards file
-  @param [in] maxobs= (max) To limit output to the first <code>maxobs</code>
-    observations, enter an integer here.
-  @param [in] random_sample= (NO) Set to YES to generate a random sample of
-    data.  Can be quite slow.
-  @param [in] showlog= (YES) Whether to show generated cards file in the SAS
-    log.  Valid values:
-    @li YES
-    @li NO
-  @param [in] outencoding= Provide encoding value for file statement (eg utf-8)
-  @param [in] append= (NO) If NO then will rebuild the cards file if it already
-    exists, otherwise will append to it.  Used by the mp_lib2cards.sas macro.
-
-  <h4> Related Macros </h4>
-  @li mp_lib2cards.sas
-  @li mp_ds2inserts.sas
-  @li mp_mdtablewrite.sas
-
-  @version 9.2
-  @author Allan Bowe
-  @cond
-**/
-
 %macro mp_ds2cards(base_ds, tgt_ds=
     ,cards_file="%sysfunc(pathname(work))/cardgen.sas"
     ,maxobs=max
@@ -6960,17 +4238,6 @@ create table datalines1 as
   where upcase(libname)="%upcase(%scan(&base_ds,1))"
     and upcase(memname)="%upcase(%scan(&base_ds,2))";
 
-/**
-  Due to long decimals cannot use best. format
-  So - use bestd. format and then use character functions to strip trailing
-    zeros, if NOT an integer or missing!!  Cannot use int() as it upsets
-    note2err when there are missings.
-  resolved code = ifc( mod(coalesce(VARIABLE,0),1)=0
-    ,put(VARIABLE,best32.)
-    ,substrn(put(VARIABLE,bestd32.),1
-    ,findc(put(VARIABLE,bestd32.),'0','TBK')));
-**/
-
 data datalines_2;
   format dataline $32000.;
   set datalines1 (where=(upcase(name) not in
@@ -6980,17 +4247,8 @@ data datalines_2;
       ,put(',name,',best32.-l)
       ,substrn(put(',name,',bestd32.-l),1
       ,findc(put(',name,',bestd32.-l),"0","TBK")))');
-  /**
-    * binary data must be converted, to store in text format.  It is identified
-    * by the presence of the $HEX keyword in the format.
-    */
   else if upcase(format)=:'$HEX' then
     dataline=cats('put(trim(',name,'),',format,')');
-  /**
-    * There is no easy way to store line breaks in a cards file.
-    * To discuss this, use: https://github.com/sasjs/core/issues/80
-    * Removing all nonprintables with kw (keep writeable)
-    */
   else dataline=cats('compress(',name,', ,"kw")');
 run;
 
@@ -7039,13 +4297,7 @@ data _null_;
   file &cards_file. &outencoding lrecl=32767 termstr=nl &append;
   length __attrib $32767;
   if _n_=1 then do;
-    put '/**';
-    put '  @file';
-    put "  @brief Datalines for %upcase(%scan(&base_ds,2)) dataset";
-    put "  @details Generated by %nrstr(%%)mp_ds2cards()";
-    put "    Source: https://github.com/sasjs/core";
-    put '  @cond ';
-    put '**/';
+    put '';
     put "data &tgt_ds &indexes;";
     put "attrib ";
     %do i = 1 %to &nvars;
@@ -7090,7 +4342,7 @@ data _null_;
   if __lastobs then do;
     put ';;;;';
     put 'run;';
-    put '/** @endcond **/';
+    put '';
     stop;
   end;
 run;
@@ -7111,75 +4363,6 @@ quit;
 %put NOTE- %sysfunc(dequote(&cards_file.));
 %put NOTE-;%put NOTE-;
 %mend mp_ds2cards;
-/** @endcond **/
-/**
-  @file
-  @brief Export a dataset to a CSV file WITH leading blanks
-  @details Export a dataset to a file or fileref, retaining leading blanks.
-
-  When using SASJS headerformat, the input statement is provided in the first
-  row of the CSV.
-
-  Usage:
-
-      %mp_ds2csv(sashelp.class,outref="%sysfunc(pathname(work))/file.csv")
-
-      filename example temp;
-      %mp_ds2csv(sashelp.air,outref=example,headerformat=SASJS)
-      data; infile example; input;put _infile_; if _n_>5 then stop;run;
-
-      data _null_;
-        infile example;
-        input;
-        call symputx('stmnt',_infile_);
-        stop;
-      run;
-      data work.want;
-        infile example dsd firstobs=2;
-        input &stmnt;
-      run;
-
-  Why use mp_ds2csv over, say, proc export?
-
-  1. Ability to retain leading blanks (this is a major one)
-  2. Control the header format
-  3. Simple one-liner
-
-  @param [in] ds The dataset to be exported
-  @param [in] dlm= (COMMA) The delimeter to apply.  For SASJS, will always be
-    COMMA. Supported values:
-    @li COMMA
-    @li SEMICOLON
-  @param [in] headerformat= (LABEL) The format to use for the header section.
-    Valid values:
-    @li LABEL - Use the variable label (or name, if blank)
-    @li NAME - Use the variable name
-    @li SASJS - Used to create sasjs-formatted input CSVs, eg for use in
-      mx_execute.sas.  This format will supply an input statement in the
-      first row, making ingestion by datastep a breeze.  Special misisng values
-      will be prefixed with a period (eg `.A`) to enable ingestion on both SAS 9
-      and Viya.  Dates / Datetimes etc are identified by the format type (lookup
-      with mcf_getfmttype.sas) and converted to human readable formats (not
-      numbers).
-  @param [out] outfile= The output filename - should be quoted.
-  @param [out] outref= (0) The output fileref (takes precedence if provided)
-  @param [in] outencoding= (0) The (quoted) output encoding to use, eg `"UTF-8"`
-  @param [in] termstr= (CRLF) The line seperator to use.  For SASJS, will
-    always be CRLF.  Valid values:
-    @li CRLF
-    @li LF
-
-  <h4> SAS Macros </h4>
-  @li mcf_getfmttype.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarformat.sas
-  @li mf_getvarlist.sas
-  @li mf_getvartype.sas
-
-  @version 9.2
-  @author Allan Bowe (credit mjsq)
-**/
-
 %macro mp_ds2csv(ds
   ,dlm=COMMA
   ,outref=0
@@ -7240,12 +4423,6 @@ data _null_;
       if fmttype='DATE' then header=cats(varnm,':date9.');
       else if fmttype='DATETIME' then header=cats(varnm,':E8601DT26.6');
       else if fmttype='TIME' then header=cats(varnm,':TIME12.');
-      /**
-        * there is not much point importing a short length numeric like this,
-        * eg with best4., as the resulting variable will still be stored as
-        * length 8.  We need a length or format statement to ensure variable
-        * is created with the smaller length...
-        **/
       else if vlen<8 then header=cats(varnm,':best',vlen,'.');
       else header=cats(varnm,':best32.');
     end;
@@ -7262,13 +4439,6 @@ run;
 %let varlist=%mf_getvarlist(&ds);
 %let vcnt=%sysfunc(countw(&varlist));
 
-/**
-  * The $quote modifier (without a width) will take the length from the variable
-  * and increase by two.  However this will lead to truncation where the value
-  * contains double quotes (which are doubled up).  To get around this, scan the
-  * data to see the max number of double quotes, so that the appropriate width
-  * can be applied in the subsequent step.
-  */
 data _null_;
   set &ds end=last;
 %do i=1 %to &vcnt;
@@ -7333,52 +4503,6 @@ data _null_;
 run;
 
 %mend mp_ds2csv;
-/**
-  @file mp_ds2ddl.sas
-  @brief Extract DDL in various formats, by table or library
-  @details Data Definition Language relates to a set of SQL instructions used
-    to create tables in SAS or a database.  The macro can be used at table or
-    library level.  The default behaviour is to create DDL in SAS format.
-
-    Note - views are not currently supported.
-
-  Usage:
-
-      data test(index=(pk=(x y)/unique /nomiss));
-        x=1;
-        y='blah';
-        label x='blah';
-      run;
-      proc sql; describe table &syslast;
-      %mp_ds2ddl(work,test,flavour=tsql,showlog=YES)
-
-  <h4> SAS Macros </h4>
-  @li mf_existfileref.sas
-  @li mf_getvarcount.sas
-  @li mp_getconstraints.sas
-
-  @param [in] libref Libref of the library to create DDL for. Should already
-    be assigned.
-  @param [in] ds dataset to create ddl for (optional)
-  @param [in] fref= (getddl) the fileref to which to _append_ the DDL.  If it
-    does not exist, it will be created.
-  @param [in] flavour= (SAS) The type of DDL to create. Options:
-    @li SAS
-    @li TSQL
-    @li PGSQL
-
-  @param [in]showlog= (YES) Set to NO to prevent the DDL showing in the log
-  @param [in] schema= () Choose a preferred schema name (default is to use
-    actual schema, else libref)
-  @param [in] applydttm= (NO) For non SAS DDL, choose if columns are created
-    with native datetime2 format or regular decimal type
-
-  @version 9.3
-  @author Allan Bowe
-  @sasjslint {"noNestedMacros": false}
-
-**/
-
 %macro mp_ds2ddl(libref,ds,fref=getddl,flavour=SAS,showlog=YES,schema=
   ,applydttm=NO
 )/*/STORE SOURCE*/;
@@ -7741,32 +4865,6 @@ run;
 %end;
 
 %mend mp_ds2ddl;
-/**
-  @file
-  @brief Converts every value in a dataset to formatted value
-  @details Converts every value to it's formatted value.  All variables will
-  become character, and will be in the same order as the original dataset.
-
-  Lengths will be adjusted according to the format lengths, where applicable.
-
-  Usage:
-
-      %mp_ds2fmtds(sashelp.cars,work.cars)
-      %mp_ds2fmtds(sashelp.vallopt,vw_vallopt)
-
-  @param [in] libds The library.dataset to be converted
-  @param [out] outds The dataset to create.
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-
-  <h4> Related Macros </h4>
-  @li mp_jsonout.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_ds2fmtds(libds, outds
 )/*/STORE SOURCE*/;
 
@@ -7846,47 +4944,6 @@ data &outds;
 run;
 
 %mend mp_ds2fmtds;
-/**
-  @file
-  @brief Export a dataset to SQL insert statements
-  @details Converts dataset values to SQL insert statements for use across
-  multiple database types.
-
-  Usage:
-
-      %mp_ds2inserts(sashelp.class,outref=myref,outds=class)
-      data class;
-        set sashelp.class;
-        stop;
-      proc sql;
-      %inc myref;
-
-  @param [in] ds The dataset to be exported
-  @param [in] maxobs= (max) The max number of inserts to create
-  @param [out] outref= (0) The output fileref.  If it does not exist, it is
-    created. If it does exist, new records are APPENDED.
-  @param [out] schema= (0) The library (or schema) in which the target table is
-    located.  If not provided, is ignored.
-  @param [out] outds= (0) The output table to load.  If not provided, will
-    default to the table in the &ds parameter.
-  @param [in] flavour= (SAS) The SQL flavour to be applied to the output. Valid
-    options:
-    @li SAS (default) - suitable for regular proc sql
-    @li PGSQL - Used for Postgres databases
-  @param [in] applydttm= (YES) If YES, any columns using datetime formats will
-    be converted to native DB datetime literals
-
-  <h4> SAS Macros </h4>
-  @li mf_existfileref.sas
-  @li mf_getvarcount.sas
-  @li mf_getvarformat.sas
-  @li mf_getvarlist.sas
-  @li mf_getvartype.sas
-
-  @version 9.2
-  @author Allan Bowe (credit mjsq)
-**/
-
 %macro mp_ds2inserts(ds, outref=0,schema=0,outds=0,flavour=SAS,maxobs=max
   ,applydttm=YES
 )/*/STORE SOURCE*/;
@@ -8032,51 +5089,6 @@ data _null_;
 run;
 
 %mend mp_ds2inserts;
-/**
-  @file
-  @brief Create a Markdown Table from a dataset
-  @details A markdown table is a simple table representation for use in
-  documents written in markdown format.
-
-  An online generator is available here:
-  https://www.tablesgenerator.com/markdown_tables
-
-  This structure is also used by the Macro Core library for documenting input/
-  output datasets, as well as the sasjs/cli tool for documenting inputs/outputs
-  for web services.
-
-  We take the standard definition one step further by embedding the informat
-  in the table header row, like so:
-
-      |var1:$32|var2:best.|var3:date9.|
-      |---|---|---|
-      |some text|42|01JAN1960|
-      |blah|1|31DEC1999|
-
-  Which resolves to:
-
-  |var1:$32|var2:best.|var3:date9.|
-  |---|---|---|
-  |some text|42|01JAN1960|
-  |blah|1|31DEC1999|
-
-
-  Usage:
-
-      %mp_ds2md(sashelp.class)
-
-  @param [in] libds the library / dataset to create or read from.
-  @param [out] outref= (mdtable) Fileref to contain the markdown
-  @param [out] showlog= (YES) Set to NO to avoid printing markdown to the log
-
-  <h4> SAS Macros </h4>
-  @li mf_getvarlist.sas
-  @li mf_getvarformat.sas
-
-  @version 9.3
-  @author Allan Bowe
-**/
-
 %macro mp_ds2md(
   libds,
   outref=mdtable,
@@ -8136,84 +5148,6 @@ run;
 %end;
 
 %mend mp_ds2md;
-/**
-  @file
-  @brief Create a PDF report from a dataset using ODS
-  @details Renders a dataset as a paginated PDF with ODS PDF, so the output
-  carries real typesetting - proportional fonts, repeated column headers on
-  every page, titles, footnotes and page numbers - rather than a picture of a
-  grid. Values are printed through PROC PRINT, so SAS formats and labels are
-  applied to what the reader sees.
-
-  This is the server-side half of a download pair: send the result with
-  `mp_streamfile` using `contenttype=PDF`.
-
-  Usage:
-
-      filename mypdf temp;
-      %mp_ds2pdf(sashelp.class, outref=mypdf
-        ,title=Class listing
-        ,footnote=Class table - generated &sysdate9);
-
-      %mp_streamfile(contenttype=PDF,inref=mypdf,outname=class.pdf)
-
-  Handling of the ODS session: the macro opens its own PDF destination, sets
-  titles and footnotes for the duration of the report and clears them on the
-  way out, so its own text does not leak into whatever the caller prints next.
-  It does not save and restore the caller's titles, even though they can be
-  read: SASHELP.VTITLE holds the current lines (TYPE T and F).  Re-emitting
-  them means rebuilding SAS statements out of free text that may contain
-  quotes, semicolons or macro triggers, which is a separate problem this macro
-  does not take on - so a caller that needs its own titles back after the
-  report should capture them from SASHELP.VTITLE and set them again.
-
-  The page numbers are written with the `(*ESC*)` inline-function prefix
-  rather than with an escape character, so the report does not depend on the
-  caller having run `ods escapechar=`.
-
-  @param [in] ds The dataset to print. A name without a libref is read from
-    WORK.
-  @param [out] outref= (pdfout) Fileref to contain the PDF. Assigned as a TEMP
-    file if it is not already allocated.
-  @param [in] title= Optional report title, printed on every page.
-  @param [in] footnote= Optional footnote text. The page number is appended to
-    it (see `pagenum=`), so pass the provenance here - dataset, filter, user,
-    timestamp - and leave the numbering to the macro.
-  @param [in] by= Optional space separated BY variables. Each BY group starts a
-    new page, so the data must already be sorted by those variables.
-  @param [in] maxobs= (0) Maximum number of observations to print. 0 prints
-    every observation. Use it to cap very large tables, and say so in
-    `footnote=` when a cap has been applied.
-  @param [in] options= Additional options for the ODS PDF statement, for
-    example `fontsize=9`. The statement always carries `notoc`.
-  @param [in] style= Optional ODS style. Left to the site default when blank.
-  @param [in] orientation= (LANDSCAPE) Page orientation, one of LANDSCAPE or
-    PORTRAIT. This is a SAS system option rather than an ODS PDF attribute, so
-    the previous setting is restored on the way out.
-  @param [in] pagenum= (PAGE) Numbering appended to the footnote. Supported
-    values:
-    @li PAGE - "Page n"
-    @li PAGEOF - "Page n of m"
-    @li NO - no page number
-    The numbers come from the ODS inline functions `{thispage}` and
-    `{lastpage}`, written behind the `(*ESC*)` prefix so no ODS ESCAPECHAR has
-    to be set. SAS documents `{lastpage}` as preproduction, and warns that
-    images and URL links can be dropped from a title or footnote that uses it -
-    this macro prints a table only, so the total is safe here, but that is why
-    it is not the default.
-
-  @return The PDF is written to `outref`. No dataset is created.
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-
-  @author 4GL Apps Ltd
-  @copyright 4GL Apps Ltd.  This code may only be used within Data Controller
-    and may not be re-distributed or re-sold without the express permission of
-    4GL Apps Ltd.
-
-**/
-
 %macro mp_ds2pdf(
   ds
   ,outref=pdfout
@@ -8293,55 +5227,6 @@ footnote;
 options orientation=&prev_orient;
 
 %mend mp_ds2pdf;
-/**
-  @file
-  @brief Create a smaller version of a dataset, without data loss
-  @details This macro will scan the input dataset and create a new one, that
-  has the minimum variable lengths needed to store the data without data loss.
-
-  Inspiration was taken from [How to Reduce the Disk Space Required by a
-  SAS® Data Set](https://www.lexjansen.com/nesug/nesug06/io/io18.pdf) by
-  Selvaratnam Sridharma.  The end of the referenced paper presents a macro named
-  "squeeze", hence the nomenclature.
-
-  Usage:
-
-      data big;
-        length my big $32000;
-        do i=1 to 1e4;
-          my=repeat('oh my',100);
-          big='dawg';
-          special=._;
-          output;
-        end;
-      run;
-
-      %mp_ds2squeeze(work.big,outds=work.smaller)
-
-  The following will also be printed to the log (exact values may differ
-  depending on your OS and COMPRESS settings):
-
-  > MP_DS2SQUEEZE: work.big was  625MB
-
-  > MP_DS2SQUEEZE: work.smaller is    5MB
-
-  @param [in] libds The library.dataset to be squeezed
-  @param [out] outds= (work.mp_ds2squeeze) The squeezed dataset to create
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_getfilesize.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mp_getmaxvarlengths.sas
-
-  <h4> Related Programs </h4>
-  @li mp_ds2squeeze.test.sas
-
-  @version 9.3
-  @author Allan Bowe
-**/
-
 %macro mp_ds2squeeze(
   libds,
   outds=work.mp_ds2squeeze,
@@ -8413,72 +5298,6 @@ options varlenchk=&optval;
 %put &sysmacroname: &outds is %mf_getfilesize(libds=&outds,format=yes);
 
 %mend mp_ds2squeeze;
-/**
-  @file
-  @brief Export dataset metadata to a single output table
-  @details Exports the dataset attributes and enginehost information, then
-  converts the datasets into a single output table in the following format:
-
-|ODS_TABLE:$10.|NAME:$100.|VALUE:$1000.|
-|---|---|---|
-|`ATTRIBUTES `|`Data Set Name `|`SASHELP.CLASS `|
-|`ATTRIBUTES `|`Observations `|`19 `|
-|`ATTRIBUTES `|`Member Type `|`DATA `|
-|`ATTRIBUTES `|`Variables `|`5 `|
-|`ATTRIBUTES `|`Engine `|`V9 `|
-|`ATTRIBUTES `|`Indexes `|`0 `|
-|`ATTRIBUTES `|`Created `|`06/08/2020 00:59:14 `|
-|`ATTRIBUTES `|`Observation Length `|`40 `|
-|`ATTRIBUTES `|`Last Modified `|`06/08/2020 00:59:14 `|
-|`ATTRIBUTES `|`Deleted Observations `|`0 `|
-|`ATTRIBUTES `|`Protection `|`. `|
-|`ATTRIBUTES `|`Compressed `|`NO `|
-|`ATTRIBUTES `|`Data Set Type `|`. `|
-|`ATTRIBUTES `|`Sorted `|`NO `|
-|`ATTRIBUTES `|`Label `|`Student Data `|
-|`ATTRIBUTES `|`Data Representation `|`SOLARIS_X86_64, LINUX_X86_64, ALPHA_TRU64, LINUX_IA64 `|
-|`ATTRIBUTES `|`Encoding `|`us-ascii  ASCII (ANSI) `|
-|`ENGINEHOST `|`Data Set Page Size `|`65536 `|
-|`ENGINEHOST `|`Number of Data Set Pages `|`1 `|
-|`ENGINEHOST `|`First Data Page `|`1 `|
-|`ENGINEHOST `|`Max Obs per Page `|`1632 `|
-|`ENGINEHOST `|`Obs in First Data Page `|`19 `|
-|`ENGINEHOST `|`Number of Data Set Repairs `|`0 `|
-|`ENGINEHOST `|`Filename `|`/opt/sas/sas9/SASHome/SASFoundation/9.4/sashelp/class.sas7bdat `|
-|`ENGINEHOST `|`Release Created `|`9.0401M7 `|
-|`ENGINEHOST `|`Host Created `|`Linux `|
-|`ENGINEHOST `|`Inode Number `|`28314616 `|
-|`ENGINEHOST `|`Access Permission `|`rw-r--r-- `|
-|`ENGINEHOST `|`Owner Name `|`sas `|
-|`ENGINEHOST `|`File Size `|`128KB `|
-|`ENGINEHOST `|`File Size (bytes) `|`131072 `|
-
-  Example usage:
-
-      %mp_dsmeta(sashelp.class,outds=work.mymeta)
-      proc print data=work.mymeta;
-      run;
-
-  For more details on creating datasets from PROC CONTENTS check out this
-  excellent [paper](
-  https://support.sas.com/resources/papers/proceedings14/1549-2014.pdf) by
-  [Louise Hadden](https://www.linkedin.com/in/louisehadden/).
-
-  @param [in] libds The library.dataset to export the metadata for
-  @param [out] outds= (work.dsmeta) The output table to contain the metadata
-
-  <h4> Related Files </h4>
-  @li mp_dsmeta.test.sas
-  @li mp_getcols.sas
-  @li mp_getdbml.sas
-  @li mp_ds2ddl.sas
-  @li mp_getformats.sas
-  @li mp_getpk.sas
-  @li mp_guesspk.sas
-
-  @sasjslint {"maxLineLength": 95}
-**/
-
 %macro mp_dsmeta(libds,outds=work.dsmeta);
 
 %local ds1 ds2;
@@ -8524,73 +5343,6 @@ drop table &ds1, &ds2;
 
 %mend mp_dsmeta;
 
-/**
-  @file
-  @brief Checks an input filter table for validity
-  @details Performs checks on the input table to ensure it arrives in the
-  correct format.  This is necessary to prevent code injection.  Will update
-  SYSCC to 1008 if bad records are found, and call mp_abort.sas for a
-  graceful service exit (configurable).
-
-  Used for dynamic filtering in [Data Controller for SAS&reg;](
-  https://datacontroller.io).
-
-  Usage:
-
-      %mp_filtercheck(work.filter,targetds=sashelp.class,outds=work.badrecords)
-
-  The input table should have the following format:
-
-  |GROUP_LOGIC:$3|SUBGROUP_LOGIC:$3|SUBGROUP_ID:8.|VARIABLE_NM:$32|OPERATOR_NM:$10|RAW_VALUE:$4000|
-  |---|---|---|---|---|---|
-  |AND|AND|1|AGE|=|12|
-  |AND|AND|1|SEX|<=|'M'|
-  |AND|OR|2|Name|NOT IN|('Jane','Alfred')|
-  |AND|OR|2|Weight|>=|7|
-
-  Rules applied:
-
-  @li GROUP_LOGIC - only AND/OR
-  @li SUBGROUP_LOGIC - only AND/OR
-  @li SUBGROUP_ID - only integers
-  @li VARIABLE_NM - must be in the target table
-  @li OPERATOR_NM - only =/>/</<=/>=/BETWEEN/IN/NOT IN/NE/CONTAINS/=:/^=:
-  @li RAW_VALUE - no unquoted values except integers, commas and spaces.  For
-    numeric columns, SAS date, datetime and time literals are also accepted, eg
-    '20APR2042'd, '01JAN1960:00:00:42'dt, '00:00:42't.
-
-  @returns The &outds table containing any bad rows, plus a REASON_CD column.
-
-  @param [in] inds The table to be checked, with the format above
-  @param [in] targetds= The target dataset against which to verify VARIABLE_NM.
-    This must be available (ie, the library must be assigned).
-  @param [out] abort= (YES) If YES will call mp_abort.sas on any exceptions
-  @param [out] outds= (work.badrecords) The output table, which is a copy of the
-    &inds. table plus a REASON_CD column, containing only bad records.
-    If bad records are found, the SYSCC value will be set to 1008
-    (a general data problem).
-    Downstream processes should check this table (and return code) before
-    continuing.
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getvarlist.sas
-  @li mf_getvartype.sas
-  @li mp_filtergenerate.sas
-  @li mp_filtervalidate.sas
-
-  <h4> Related Macros </h4>
-  @li mp_filtergenerate.sas
-  @li mp_filtervalidate.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-  @todo Support hex / name literals and exponents in RAW_VALUE field
-  @sasjslint {"maxLineLength": 99}
-**/
-
 %macro mp_filtercheck(inds,targetds=,outds=work.badrecords,abort=YES);
 
 %mp_abort(iftrue= (&syscc ne 0)
@@ -8612,10 +5364,6 @@ drop table &ds1, &ds2;
 %end;
 
 
-/**
-  * Sanitise the values based on valid value lists, then strip out
-  * quotes, commas, periods and spaces.
-  */
 %local reason_cd nobs;
 %let nobs=0;
 data &outds;
@@ -8917,10 +5665,6 @@ run;
   %return;
 %end;
 
-/**
-  * syntax checking passed but it does not mean the filter is valid
-  * for that we can run a proc sql validate query
-  */
 %local fref1;
 %let fref1=%mf_getuniquefileref();
 %mp_filtergenerate(&inds,outref=&fref1)
@@ -8929,76 +5673,6 @@ run;
 %mp_filtervalidate(&fref1,&targetds,outds=&outds,abort=&abort)
 
 %mend mp_filtercheck;
-/**
-  @file
-  @brief Generates a filter clause from an input table, to a fileref
-  @details Uses the input table to generate an output filter clause.
-  This feature is used to create dynamic dropdowns in [Data Controller for SAS&reg](
-  https://datacontroller.io). The input table should be in the format below:
-
-  |GROUP_LOGIC:$3|SUBGROUP_LOGIC:$3|SUBGROUP_ID:8.|VARIABLE_NM:$32|OPERATOR_NM:$10|RAW_VALUE:$4000|
-  |---|---|---|---|---|---|
-  |AND|AND|1|AGE|=|12|
-  |AND|AND|1|SEX|<=|'M'|
-  |AND|OR|2|Name|NOT IN|('Jane','Alfred')|
-  |AND|OR|2|Weight|>=|7|
-
-  Note - if the above table is received from an external client, the values
-  should first be validated using the mp_filtercheck.sas macro to avoid risk
-  of SQL injection.
-
-  To generate the filter, run the following code:
-
-      data work.filtertable;
-        infile datalines4 dsd;
-        input GROUP_LOGIC:$3. SUBGROUP_LOGIC:$3. SUBGROUP_ID:8. VARIABLE_NM:$32.
-          OPERATOR_NM:$10. RAW_VALUE:$4000.;
-      datalines4;
-      AND,AND,1,AGE,=,12
-      AND,AND,1,SEX,<=,"'M'"
-      AND,OR,2,Name,NOT IN,"('Jane','Alfred')"
-      AND,OR,2,Weight,>=,7
-      ;;;;
-      run;
-
-      %mp_filtergenerate(work.filtertable,outref=myfilter)
-
-      data _null_;
-        infile myfilter;
-        input;
-        put _infile_;
-      run;
-
-  Will write the following query to the log:
-
-  > (
-  >     AGE = 12
-  >   AND
-  >     SEX <= 'M'
-  > ) AND (
-  >     Name NOT IN ('Jane','Alfred')
-  >   OR
-  >     Weight >= 7
-  > )
-
-  @param [in] inds The input table with query values
-  @param [out] outref= (filter) The output fileref to contain the filter clause.
-    Will be created (or replaced).
-
-  <h4> Related Macros </h4>
-  @li mp_filtercheck.sas
-  @li mp_filtervalidate.sas
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_nobs.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 99}
-**/
-
 %macro mp_filtergenerate(inds,outref=filter);
 
 %mp_abort(iftrue= (&syscc ne 0)
@@ -9035,87 +5709,6 @@ filename &outref temp;
 %end;
 
 %mend mp_filtergenerate;
-/**
-  @file
-  @brief Checks & Stores an input filter table and returns the Filter Key
-  @details Used to generate a FILTER_RK from an input query dataset.  This
-  process requires several permanent tables (names are configurable).  The
-  benefit of storing query values at backend is to enable stored 'views' of
-  filtered tables at frontend (ie, when building [SAS-Powered Apps](
-  https://sasapps.io)).  This macro is also used in [Data Controller for SAS](
-  https://datacontroller.io).
-
-  A more recent feature of this macro is the ability to support filter queries
-  on Format Catalogs.  This is achieved by adding a `-FC` suffix to the `libds`
-  parameter - where the "ds" in this case is the catalog name.
-
-
-  @param [in] libds= The target dataset to be filtered (lib should be assigned).
-    If filtering a format catalog, add the following suffix:  `-FC`.
-  @param [in] targetds= (&libds) The dataset against which VARIABLE_NM values
-    are validated.  Defaults to &libds, which is the correct behaviour for
-    physical columns.  Supply a view that adds computed columns when the filter
-    may reference variables that do not exist in the physical table - the
-    filter is still stored against &libds.
-  @param [in] queryds= (WORK.FILTERQUERY) The temporary input query dataset to
-    be validated.  Has the following format:
-|GROUP_LOGIC:$3|SUBGROUP_LOGIC:$3|SUBGROUP_ID:8.|VARIABLE_NM:$32|OPERATOR_NM:$10|RAW_VALUE:$32767|
-|---|---|---|---|---|---|
-|AND|AND|1|SOME_BESTNUM|>|1|
-|AND|AND|1|SOME_TIME|=|77333|
-  @param [in] filter_summary= (PERM.FILTER_SUMMARY) Permanent table containing
-    summary filter values.  The definition is available by running
-    mddl_dc_filtersummary.sas as follows:  `%mddl_dc_filtersummary()`. Example
-    values:
-|FILTER_RK:best.|FILTER_HASH:$32.|FILTER_TABLE:$41.|PROCESSED_DTTM:datetime19.|
-|---|---|---|---|
-|`1 `|`540E96F566D194AB58DD4C413C99C9DB `|`VIYA6014.MPE_TABLES `|`1956084246 `|
-|`2 `|`87737DB9EEE2650F5C89956CEAD0A14F `|`VIYA6014.MPE_X_TEST `|`1956084452.1`|
-|`3 `|`8048BD908DBBD83D013560734E90D394 `|`VIYA6014.MPE_TABLES `|`1956093620.6`|
-  @param [in] filter_detail= (PERM.FILTER_DETAIL) Permanent table containing
-    detailed (raw) filter values. The definition is available by running
-    mddl_dc_filterdetail.sas as follows:  `%mddl_dc_filterdetail()`. Example
-    values:
-|FILTER_HASH:$32.|FILTER_LINE:best.|GROUP_LOGIC:$3.|SUBGROUP_LOGIC:$3.|SUBGROUP_ID:best.|VARIABLE_NM:$32.|OPERATOR_NM:$12.|RAW_VALUE:$4000.|PROCESSED_DTTM:datetime19.|
-|---|---|---|---|---|---|---|---|---|
-|`540E96F566D194AB58DD4C413C99C9DB `|`1 `|`AND `|`AND `|`1 `|`LIBREF `|`CONTAINS `|`DC`|`1956084245.8 `|
-|`540E96F566D194AB58DD4C413C99C9DB `|`2 `|`AND `|`OR `|`2 `|`DSN `|`= `|` MPE_LOCK_ANYTABLE `|`1956084245.8 `|
-|`87737DB9EEE2650F5C89956CEAD0A14F `|`1 `|`AND `|`AND `|`1 `|`PRIMARY_KEY_FIELD `|`IN `|`(1,2,3) `|`1956084451.9 `|
-  @param [in] lock_table= (PERM.LOCK_TABLE) Permanent locking table.  Used to
-    manage concurrent access.  The definition is available by running
-    mddl_dc_locktable.sas as follows:  `%mddl_dc_locktable()`.
-  @param [in] maxkeytable= (0) Optional permanent reference table used for
-    retained key tracking.  Described in mp_retainedkey.sas.
-  @param [in] mdebug= (1) set to 1 to enable DEBUG messages
-  @param [out] outresult= (work.result) The result table with the FILTER_RK
-  @param [out] outquery= (work.query) The original query, taken as extract
-    after table load
-
-
-  <h4> SAS Macros </h4>
-  @li mddl_sas_cntlout.sas
-  @li mf_getuniquename.sas
-  @li mf_getvalue.sas
-  @li mf_islibds.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-  @li mp_filtercheck.sas
-  @li mp_hashdataset.sas
-  @li mp_retainedkey.sas
-  @li mp_lockanytable.sas
-
-  <h4> Related Macros </h4>
-  @li mp_filtercheck.sas
-  @li mp_filtergenerate.sas
-  @li mp_filtervalidate.sas
-  @li mp_filterstore.test.sas
-
-  @version 9.2
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe)
-
-  @sasjslint {"maxLineLength": 167}
-**/
-
 %macro mp_filterstore(libds=,
   targetds=,
   queryds=work.filterquery,
@@ -9151,10 +5744,6 @@ filename &outref temp;
   ,msg=%str(Invalid lock_table value: &lock_table)
 )
 
-/**
-  * validate query
-  * use format catalog export, if a format
-  */
 %if "%substr(&libds,%length(&libds)-2,3)"="-FC" %then %do;
   %let libds=%scan(&libds,1,-); /* chop off -FC extension */
   %let ds0=%mf_getuniquename(prefix=fmtds_);
@@ -9304,63 +5893,6 @@ run;
 )
 
 %mend mp_filterstore;
-/**
-  @file
-  @brief Checks a generated filter query for validity
-  @details Runs a generated filter in proc sql with the validate option.
-  Used in mp_filtercheck.sas in an fcmp container.
-
-  A truncated comparison cannot be written in SQL, so a `=:` / `^=:` clause is
-  validated as the equivalent truncated comparison operator (EQT / NET).  The
-  clause itself is not altered - only the generated validate query is.
-
-  Built to support dynamic filtering in
-  [Data Controller for SAS&reg;](https://datacontroller.io).
-
-  Usage:
-
-      data work.filtertable;
-        infile datalines4 dsd;
-        input GROUP_LOGIC:$3. SUBGROUP_LOGIC:$3. SUBGROUP_ID:8. VARIABLE_NM:$32.
-          OPERATOR_NM:$10. RAW_VALUE:$4000.;
-      datalines4;
-      AND,AND,1,AGE,=,12
-      AND,AND,1,SEX,<=,"'M'"
-      AND,OR,2,Name,NOT IN,"('Jane','Alfred')"
-      AND,OR,2,Weight,>=,7
-      ;;;;
-      run;
-
-      %mp_filtergenerate(work.filtertable,outref=myfilter)
-
-      %mp_filtervalidate(myfilter,sashelp.class)
-
-  @returns The SYSCC value will be 1008 if there are validation issues.
-    On an abort the message carries the reason and the clause that failed, so
-    the inputs are visible without reading the log.
-
-  @param [in] inref The input fileref to validate (generated by
-    mp_filtergenerate.sas)
-  @param [in] targetds The target dataset against which to verify the query
-  @param [out] abort= (YES) If YES will call mp_abort.sas on any exceptions
-  @param [out] outds= (work.mp_filtervalidate) Output dataset containing the
-    diagnostic message, if one exists.  If this table contains any rows,
-    there are problems!
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-
-  <h4> Related Macros </h4>
-  @li mp_filtercheck.sas
-  @li mp_filtergenerate.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mp_filtervalidate(inref,targetds,abort=YES,outds=work.mp_filtervalidate);
 
 %mp_abort(iftrue= (&syscc ne 0 or &syserr ne 0)
@@ -9382,18 +5914,6 @@ data _null_;
     put "where " ;
   end;
   input;
-  /**
-    * SQL has no colon modifier, so the validation copy of the clause uses the
-    * truncated comparison operators it is equivalent to - EQT for =: and NET
-    * for ^=: (see the truncated string comparison operators in the SQL
-    * procedure documentation).  The clause applied to the data step keeps the
-    * colon form; only this generated validate query is translated.
-    *
-    * Only the operator token is rewritten.  The line is written by
-    * mp_filtergenerate as VARIABLE_NM OPERATOR_NM RAW_VALUE, so the operator
-    * is always the second token, and anchoring the pattern at the start of the
-    * line leaves a raw value that contains the same characters as written.
-    */
   flt_sql=prxchange('s/^( *\S+ +)\^=:( |$)/$1net$2/',1,_infile_);
   flt_sql=prxchange('s/^( *\S+ +)=:( |$)/$1eqt$2/',1,flt_sql);
   put flt_sql;
@@ -9442,43 +5962,6 @@ filename &fref1 clear;
 %end;
 
 %mend mp_filtervalidate;
-/**
-  @file
-  @brief Creates a dataset with column metadata.
-  @details This macro takes the `proc contents` output and "tidies it up" in the
-  following ways:
-
-    @li Blank labels are filled in with column names
-    @li Formats are reconstructed with default values
-    @li Types such as DATE / TIME / DATETIME are inferred from the formats,
-      using mf_dttmfmts.sas so every caller shares one set of format lists
-
-  Example usage:
-
-      %mp_getcols(sashelp.airline,outds=work.myds)
-
-  @param [in] ds The dataset from which to obtain column metadata
-  @param [out] outds= (work.cols) The output dataset to create. Sample data:
-|NAME:$32.|LENGTH:best.|VARNUM:best.|LABEL:$256.|FMTNAME:$32.|FORMAT:$49.|TYPE:$1.|DDTYPE:$9.|
-|---|---|---|---|---|---|---|---|
-|`AIR `|`8 `|`2 `|`international airline travel (thousands) `|` `|`8. `|`N `|`NUMERIC `|
-|`DATE `|`8 `|`1 `|`DATE `|`MONYY `|`MONYY. `|`N `|`DATE `|
-|`REGION `|`3 `|`3 `|`REGION `|` `|`$3. `|`C `|`CHARACTER `|
-
-
-  <h4> SAS Macros </h4>
-  @li mf_dttmfmts.sas
-
-  <h4> Related Macros </h4>
-  @li mf_getvarlist.sas
-  @li mm_getcols.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 94}
-**/
-
 %macro mp_getcols(ds, outds=work.cols);
 %local dropds;
 proc contents noprint data=&ds
@@ -9512,40 +5995,6 @@ run;
 proc sql;
 drop table &dropds;
 %mend mp_getcols;
-/**
-  @file mp_getconstraints.sas
-  @brief Get constraint details at column level
-  @details Useful for capturing constraints before they are dropped / reapplied
-  during an update.
-
-      proc sql;
-      create table work.example(
-        TX_FROM float format=datetime19.,
-        DD_TYPE char(16),
-        DD_SOURCE char(2048),
-        DD_SHORTDESC char(256),
-        constraint pk primary key(tx_from, dd_type,dd_source),
-        constraint unq unique(tx_from, dd_type),
-        constraint nnn not null(DD_SHORTDESC)
-      );
-
-      %mp_getconstraints(lib=work,ds=example,outds=work.constraints)
-
-  @param [in] lib= (WORK) The target library
-  @param [in] ds= The target dataset.  Leave blank (default) for all datasets.
-  @param [in] mdebug= (0) Set to 1 to preserve temp tables, print var values etc
-  @param [out] outds= (mp_getconstraints) the output dataset
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mp_dropmembers.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 123}
-**/
-
 %macro mp_getconstraints(lib=WORK
   ,ds=
   ,outds=mp_getconstraints
@@ -9555,9 +6004,6 @@ drop table &dropds;
 %let lib=%upcase(&lib);
 %let ds=%upcase(&ds);
 
-/**
-  * Cater for environments where sashelp.vcncolu is not available
-  */
 %if %sysfunc(exist(sashelp.vcncolu,view))=0 %then %do;
   proc sql;
   create table &outds(
@@ -9571,10 +6017,6 @@ drop table &dropds;
   %return;
 %end;
 
-/**
-  * Neither dictionary tables nor sashelp provides a constraint order column,
-  * however they DO arrive in the correct order.  So, create the col.
-  **/
 %local vw;
 %let vw=%mf_getuniquename(prefix=mp_getconstraints_vw_);
 data &vw /view=&vw;
@@ -9606,14 +6048,7 @@ create table &outds as
   on upcase(a.TABLE_CATALOG)=upcase(b.TABLE_CATALOG)
     and upcase(a.TABLE_NAME)=upcase(b.TABLE_NAME)
     and a.constraint_name=b.constraint_name
-/**
-  * We cannot apply this clause to the underlying dictionary table.  See:
-  * https://communities.sas.com/t5/SAS-Programming/Unexpected-Where-Clause-behaviour-in-dictionary-TABLE/m-p/771554#M244867
-  * cannot use`where calculated libref="&lib"` either as it will STILL execute
-  * all the underlying constraint queries, causing exception errors in some
-  * cases: https://github.com/sasjs/core/issues/283
-  */
-  where a.TABLE_CATALOG="&lib"
+where a.TABLE_CATALOG="&lib"
   %if "&ds" ne "" %then %do;
     and upcase(a.TABLE_NAME)="&ds"
     and upcase(b.TABLE_NAME)="&ds"
@@ -9628,40 +6063,6 @@ create table &outds as
 )
 
 %mend mp_getconstraints;
-/**
-  @file
-  @brief Extract DBML from SAS Libraries
-  @details DBML is an open source markup format to represent databases.
-  More details: https://www.dbml.org/home/
-
-  Usage:
-
-
-      %mp_getdbml(liblist=SASHELP WORK,outref=mydbml,showlog=YES)
-
-  Take the log output and paste it into the renderer at https://dbdiagram.io
-  to view your data model diagram.  The code takes a "best guess" at
-  the one to one and one to many relationships (based on constraints
-  and indexes, and assuming that the column names would match).
-
-  You may need to adjust the rendered DBML to suit your needs.
-
-  ![dbml for sas](https://i.imgur.com/8T1tIZp.gif)
-
-
-  <h4> SAS Macros </h4>
-  @li mf_getquotedstr.sas
-  @li mp_getconstraints.sas
-
-  @param [in] liblist= (SASHELP) Space seperated list of librefs to take as
-    input
-  @param [out] outref= (getdbml) Fileref to contain the DBML
-  @param [in] showlog= (NO) set to YES to show the DBML in the log
-
-  @version 9.3
-  @author Allan Bowe
-**/
-
 %macro mp_getdbml(liblist=SASHELP,outref=getdbml,showlog=NO
 )/*/STORE SOURCE*/;
 
@@ -9849,10 +6250,6 @@ run;
 
 %end;
 
-/**
-  * now we need to figure out the relationships
-  */
-
 /* sort alphabetically so we can have one set of unique cols per table */
 proc sort data=&pkds nodupkey;
   by curds const col;
@@ -9963,73 +6360,6 @@ run;
 %end;
 
 %mend mp_getdbml;
-/**
-  @file
-  @brief Export format definitions
-  @details Formats are exported from the first (if any) catalog entry in the
-  FMTSEARCH path.
-
-  Formats are taken from the library / dataset reference and / or a static
-  format list.
-
-  Note - the source for this information is the dictionary.formats table. This
-  cannot show formats that are not already declared in the FMTSEARCH path.
-
-  Example usage:
-
-      %mp_getformats(lib=sashelp,ds=prdsale,outsummary=work.dictable)
-
-      %mp_getformats(fmtlist=FORMAT1 $FORMAT2 @INFMT3,outsummary=work.table2)
-
-  @param [in] lib= (0) The libref for which to return formats.
-  @todo Enable exporting of formats for an entire library
-  @param [in] ds= (0) The dataset from which to obtain format definitions
-  @param [in] fmtlist= (0) A list of additional format names
-  @param [out] outsummary= (work.mp_getformats_summary) Output dataset
-    containing summary definitions - structure taken from dictionary.formats as
-    follows:
-
-  |libname:$8.|memname:$32.|path:$1024.|objname:$32.|fmtname:$32.|fmttype:$1.|source:$1.|minw:best.|mind:best.|maxw:best.|maxd:best.|defw:best.|defd:best.|
-  |---|---|---|---|---|---|---|---|---|---|---|---|---|
-  | | | | |$|F|B|1|0|32767|0|1|0|
-  | | | | |$|I|B|1|0|32767|0|1|0|
-  |` `|` `|/opt/sas/sas9/SASHome/SASFoundation/9.4/sasexe|UWIANYDT|$ANYDTIF|I|U|1|0|60|0|19|0|
-  | | |/opt/sas/sas9/SASHome/SASFoundation/9.4/sasexe|UWFASCII|$ASCII|F|U|1|0|32767|0|1|0|
-  | | |/opt/sas/sas9/SASHome/SASFoundation/9.4/sasexe|UWIASCII|$ASCII|I|U|1|0|32767|0|1|0|
-  | | |/opt/sas/sas9/SASHome/SASFoundation/9.4/sasexe|UWFBASE6|$BASE64X|F|U|1|0|32767|0|1|0|
-
-
-  @param [out] outdetail= (0) Provide an output dataset in which to export all
-    the custom format definitions (from proc format CNTLOUT).  Definitions:
-https://support.sas.com/documentation/cdl/en/proc/61895/HTML/default/viewer.htm#a002473477.htm
-    Sample data:
-
-  |FMTNAME:$32.|START:$16.|END:$16.|LABEL:$256.|MIN:best.|MAX:best.|DEFAULT:best.|LENGTH:best.|FUZZ:best.|PREFIX:$2.|MULT:best.|FILL:$1.|NOEDIT:best.|TYPE:$1.|SEXCL:$1.|EEXCL:$1.|HLO:$13.|DECSEP:$1.|DIG3SEP:$1.|DATATYPE:$8.|LANGUAGE:$8.|
-  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-  |`WHICHPATH `|`0 `|`0 `|`path1 `|`1 `|`40 `|`28 `|`28 `|`1E-12 `|` `|`0 `|` `|`0 `|`N `|`N `|`N `|` `|` `|` `|` `|` `|
-  |`WHICHPATH `|`**OTHER** `|`**OTHER** `|`big fat problem if not path1 `|`1 `|`40 `|`28 `|`28 `|`1E-12 `|` `|`0 `|` `|`0 `|`N `|`N `|`N `|`O `|` `|` `|` `|` `|
-
-  <h4> SAS Macros </h4>
-  @li mddl_sas_cntlout.sas
-  @li mf_dedup.sas
-  @li mf_getfmtlist.sas
-  @li mf_getfmtname.sas
-  @li mf_getquotedstr.sas
-  @li mf_getuniquename.sas
-
-
-  <h4> Related Macros </h4>
-  @li mf_getfmtlist.sas
-  @li mp_applyformats.sas
-  @li mp_cntlout.sas
-  @li mp_getformats.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 237}
-**/
-
 %macro mp_getformats(lib=0
   ,ds=0
   ,fmtlist=0
@@ -10098,64 +6428,6 @@ create table &outsummary as
 %end;
 
 %mend mp_getformats;
-/**
-  @file
-  @brief Scans a dataset to find the max length of the variable values
-  @details
-  This macro will scan a base dataset and produce an output dataset with two
-  columns:
-
-  - NAME    Name of the base dataset column
-  - MAXLEN  Maximum length of the data contained therein.
-
-  Character fields are often allocated very large widths (eg 32000) of which the
-  maximum  value is likely to be much narrower.  Identifying such cases can be
-  helpful in the following scenarios:
-
-  @li Enabling a HTML table to be appropriately sized (`num2char=YES`)
-  @li Reducing the size of a dataset to save on storage (mp_ds2squeeze.sas)
-  @li Identifying columns containing nothing but missing values (`MAXLEN=0` in
-    the output table)
-
-  If the entire column is made up of (non-special) missing values then a value
-  of 0 is returned.
-
-  Usage:
-
-      %mp_getmaxvarlengths(sashelp.class,outds=work.myds)
-
-  @param [in] libds Two part dataset (or view) reference.
-  @param [in] num2char= (NO) When set to NO, numeric fields are sized according
-    to the number of bytes used (or set to zero in the case of non-special
-    missings). When YES, the numeric field is converted to character (using the
-    format, if available), and that is sized instead, using `lengthn()`.
-  @param [out] outds= (work.mp_getmaxvarlengths) The output dataset to create,
-    eg:
-  |NAME:$8.|MAXLEN:best.|
-  |---|---|
-  |`Name `|`7 `|
-  |`Sex `|`1 `|
-  |`Age `|`3 `|
-  |`Height `|`8 `|
-  |`Weight `|`3 `|
-
-  <h4> SAS Macros </h4>
-  @li mcf_length.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarcount.sas
-  @li mf_getvarlist.sas
-  @li mf_getvartype.sas
-  @li mf_getvarformat.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  <h4> Related Macros </h4>
-  @li mp_ds2squeeze.sas
-  @li mp_getmaxvarlengths.test.sas
-
-**/
-
 %macro mp_getmaxvarlengths(
   libds
   ,num2char=NO
@@ -10229,58 +6501,6 @@ create table &outds (rename=(
   run;
 
 %mend mp_getmaxvarlengths;
-/**
-  @file
-  @brief Extract the primary key fields from a table or library
-  @details Examines the constraints to identify primary key fields - indicated
-  by an explicit PK constraint, or a unique index that is also NOT NULL.
-
-  Can be executed at both table and library level.  Supports both BASE engine
-  libraries and SQL Server.
-
-  Usage:
-
-      proc sql;
-      create table work.example(
-        TX_FROM float format=datetime19.,
-        DD_TYPE char(16),
-        DD_SOURCE char(2048),
-        DD_SHORTDESC char(256),
-        constraint pk primary key(tx_from, dd_type,dd_source),
-        constraint unq unique(tx_from, dd_type),
-        constraint nnn not null(DD_SHORTDESC)
-      );
-      %mp_getpk(work,ds=example)
-
-  Returns:
-
-|libref:$8.|dsn:$32.|memtype:$8.|dbms_memtype:$32.|typemem:$8.|memlabel:$256.|nvar:best.|compress:$8.|pk_fields:$512.|
-|---|---|---|---|---|---|---|---|---|
-|WORK|EXAMPLE|DATA| |DATA| |4|NO|TX_FROM DD_TYPE DD_SOURCE|
-
-
-  @param [in] lib The libref to examine
-  @param [in] ds= (0) Select the dataset to examine, else use 0 for all tables
-  @param [in] mdebug= (0) Set to 1 to preserve temp tables, print var values etc
-  @param [out] outds= (work.mp_getpk) The name of the output table to create.
-
-  <h4> SAS Macros </h4>
-  @li mf_existfeature.sas
-  @li mf_getengine.sas
-  @li mf_getschema.sas
-  @li mp_dropmembers.sas
-  @li mp_getconstraints.sas
-  @li mf_getuniquename.sas
-
-  <h4> Related Macros </h4>
-  @li mp_getpk.test.sas
-  @li mp_guesspk.sas
-
-  @version 9.3
-  @author Macro People Ltd
-  @sasjslint {"maxLineLength": 118}
-**/
-
 %macro mp_getpk(
   lib,
   ds=0,
@@ -10512,41 +6732,6 @@ create table &outds as
 )
 
 %mend mp_getpk;
-/**
-  @file
-  @brief Stages files in a GIT repo
-  @details Uses the output dataset from mp_gitstatus.sas to determine the files
-  that should be staged.
-
-  If `STAGED ne "TRUE"` then the file is staged.
-
-  Usage:
-
-      %let dir=%sysfunc(pathname(work))/core;
-      %let repo=https://github.com/sasjs/core;
-      %put source clone rc=%sysfunc(GITFN_CLONE(&repo,&dir));
-      %mf_writefile(&dir/somefile.txt,l1=some content)
-      %mf_deletefile(&dir/package.json)
-      %mp_gitstatus(&dir,outds=work.gitstatus)
-
-      %mp_gitadd(&dir,inds=work.gitstatus)
-
-  @param [in] gitdir The directory containing the GIT repository
-  @param [in] inds= (work.mp_gitadd) The input dataset with the list of files
-  to stage.  Will accept the output from mp_gitstatus(), else just use a table
-  with the following columns:
-    @li path $1024 - relative path to the file in the repo
-    @li staged $32 - whether the file is staged (TRUE or FALSE)
-    @li status $64 - either new, deleted, or modified
-
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> Related Files </h4>
-  @li mp_gitadd.test.sas
-  @li mp_gitstatus.sas
-
-**/
-
 %macro mp_gitadd(gitdir,inds=work.mp_gitadd,mdebug=0);
 
 data _null_;
@@ -10557,60 +6742,6 @@ data _null_;
 run;
 
 %mend mp_gitadd;
-/**
-  @file
-  @brief Creates a dataset with the commit history of a local repository
-  @details Returns the commit history from a local repository. The name of the
-  branch is also returned.
-
-  More details here:
-https://documentation.sas.com/doc/ko/pgmsascdc/v_033/lefunctionsref/n1qo5miyvry1nen111js203hlwrh.htm
-
-  Usage:
-
-      %let gitdir=%sysfunc(pathname(work))/core;
-      %let repo=https://github.com/sasjs/core;
-      %put source clone rc=%sysfunc(GITFN_CLONE(&repo,&dir));
-
-      %mp_gitlog(&gitdir,outds=work.mp_gitlog)
-
-  @param [in] gitdir The directory containing the GIT repository
-  @param [in] filter= (BRANCHONLY) To return only the commits for the current
-  branch, use BRANCHONLY (the default).  Anything else will return the entire
-  commit history.
-  @param [out] outds= (work.mp_gitlog) The output dataset to create.
-  All vars are $128 except `message` which is $4000.
-    @li author returns the author who submitted the commit.
-    @li children_ids returns a list of the children commit IDs
-    @li committer returns the name of the committer.
-    @li committer_email returns the email of the committer.
-    @li email returns the email of the commit author.
-    @li id returns the commit ID of the commit object.
-    @li in_current_branch returns "TRUE" or "FALSE" to indicate if the commit is
-      in the current branch.
-    @li message returns the commit message.
-    @li parent_ids returns a list of the parent commit IDs.
-    @li stash returns "TRUE" or "FALSE" to indicate if the commit is a stash
-      commit.
-    @li time returns the time of the commit as numeric string
-    @li commit_time_num time of the commit as numeric SAS datetime
-    @li commit_time_str the commit_time_num variable cast as string
-
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [in] nobs= (0) Set to an integer greater than 0 to restrict the number
-  of rows returned
-
-  <h4> SAS Macros </h4>
-  @li mf_getgitbranch.sas
-
-  <h4> Related Files </h4>
-  @li mp_gitadd.sas
-  @li mp_gitreleaseinfo.sas
-  @li mp_gitstatus.sas
-
-  @sasjslint {"maxLineLength": 100}
-**/
-
 %macro mp_gitlog(gitdir,outds=work.mp_gitlog,mdebug=0,filter=BRANCHONLY,nobs=0);
 
 %local varlist i var;
@@ -10662,47 +6793,6 @@ data &outds;
 run;
 
 %mend mp_gitlog;
-/**
-  @file
-  @brief Pulls latest release info from a GIT repository
-  @details Useful for grabbing the latest version number or other attributes
-  from a GIT server.  Supported providers are GitLab and GitHub. Pull requests
-  are welcome if you'd like to see additional providers!
-
-  Note that each provider provides slightly different JSON output.  Therefore
-  the macro simply extracts the JSON and assigns the libname (using the JSON
-  engine).
-
-  Example usage (eg, to grab latest release version from github):
-
-      %mp_gitreleaseinfo(GITHUB,sasjs/core,outlib=mylibref)
-
-      data _null_;
-        set mylibref.root;
-        putlog TAG_NAME=;
-      run;
-
-  @param [in] provider The GIT provider for the release info.  Accepted values:
-    @li GITLAB
-    @li GITHUB - Tables include root, assets, author, alldata
-  @param [in] project The link to the repository.  This has different formats
-    depending on the vendor:
-    @li GITHUB - org/repo, eg sasjs/core
-    @li GITLAB - project, eg 1343223
-  @param [in] server= (0) If your repo is self-hosted, then provide the domain
-    here.  Otherwise it will default to the provider domain (eg gitlab.com).
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [out] outlib= (GITREL) The JSON-engine libref to be created, which will
-    point at the returned JSON
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-  <h4> Related Files </h4>
-  @li mp_gitreleaseinfo.test.sas
-
-**/
-
 %macro mp_gitreleaseinfo(provider,project,server=0,outlib=GITREL,mdebug=0);
 %local url fref;
 
@@ -10736,45 +6826,6 @@ libname &outlib JSON fileref=&fref;
 %end;
 
 %mend mp_gitreleaseinfo;
-/**
-  @file
-  @brief Creates a dataset with the output from `GIT_STATUS()`
-  @details Uses `git_status()` to fetch the number of changed files, then
-  iterates with `git_status_get()`, inserting all attributes into an output
-  dataset.
-
-  Usage:
-
-      %let dir=%sysfunc(pathname(work))/core;
-      %let repo=https://github.com/sasjs/core;
-      %put source clone rc=%sysfunc(GITFN_CLONE(&repo,&dir));
-      %mf_writefile(&dir/somefile.txt,l1=some content)
-      %mf_deletefile(&dir/package.json)
-
-      %mp_gitstatus(&dir,outds=work.gitstatus)
-
-  More info on these functions is in this [helpful paper]
-(https://www.sas.com/content/dam/SAS/support/en/sas-global-forum-proceedings/2019/3057-2019.pdf)
-  by Danny Zimmerman.
-
-  @param [in] gitdir The directory containing the GIT repository
-  @param [out] outds= (work.git_status) The output dataset to create.  Vars:
-    @li gitdir $1024 - directory of repo
-    @li path $1024 - relative path to the file in the repo
-    @li staged $32 - whether the file is staged (TRUE or FALSE)
-    @li status $64 - either new, deleted, or modified
-    @li cnt - number of files
-    @li n - the "nth" file in the list from git_status()
-
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> Related Files </h4>
-  @li mp_gitstatus.test.sas
-  @li mp_gitadd.sas
-
-  @sasjslint {"maxLineLength": 96}
-**/
-
 %macro mp_gitstatus(gitdir,outds=work.mp_gitstatus,mdebug=0);
 
 data &outds;
@@ -10804,50 +6855,6 @@ data &outds;
 run;
 
 %mend mp_gitstatus;
-/**
-  @file
-  @brief Performs a text substitution on a file
-  @details Makes use of the GSUB function in LUA to perform a text substitution
-  in a file - either in-place, or writing to a new location.  The benefit of
-  using LUA is that the entire file can be loaded into a single variable,
-  thereby side stepping the 32767 character limit in a data step.
-
-  Usage:
-
-      %let file=%sysfunc(pathname(work))/file.txt;
-      %let str=replace/me;
-      %let rep=with/this;
-      data _null_;
-        file "&file";
-        put "&str";
-      run;
-      %mp_gsubfile(file=&file, patternvar=str, replacevar=rep)
-      data _null_;
-        infile "&file";
-        input;
-        list;
-      run;
-
-  @param [in] file= (0) The file to perform the substitution on
-  @param [in] patternvar= A macro variable containing the Lua
-    [pattern](https://www.lua.org/pil/20.2.html) to search for.  Due to the use
-    of special (magic) characters in Lua patterns, it is safer to pass the NAME
-    of the macro variable containing the string, rather than the value itself.
-  @param [in] replacevar= ()
-    The name of the macro variable containing the replacement _string_.
-  @param [out] outfile= (0) The file to write the output to.
-    If zero, then the file is overwritten in-place.
-
-  <h4> SAS Macros </h4>
-  @li ml_gsubfile.sas
-
-  <h4> Related Macros </h4>
-  @li mp_gsubfile.test.sas
-
-  @version 9.4
-  @author Allan Bowe
-**/
-
 %macro mp_gsubfile(file=0,
   patternvar=,
   replacevar=,
@@ -10862,51 +6869,6 @@ run;
   %ml_gsubfile()
 
 %mend mp_gsubfile;
-/**
-  @file
-  @brief Guess the primary key of a table
-  @details Tries to guess the primary key of a table based on the following
-  logic:
-
-      * Columns with nulls are ignored
-      * Return only column combinations that provide unique results
-      * Start from one column, then move out to composite keys of 2 to 6 columns
-
-  The library of the target should be assigned before using this macro.
-
-  Usage:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-      %mp_guesspk(sashelp.class,outds=classpks)
-
-  @param [in] baseds The dataset to analyse
-  @param [out] outds= (mp_guesspk) Output dataset to contain the possible PKs
-  @param [in] max_guesses= (3) The total number of possible primary keys to
-    generate. A table may have multiple (unlikely) PKs, so no need to list them
-    all.
-  @param [in] min_rows= (5) The minimum number of rows a table should have in
-    order to try and guess the PK.
-  @param [in] ignore_cols= (0) Space separated list of columns which you are
-    sure are not part of the primary key (helps to avoid false positives)
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
-
-  <h4> SAS Macros </h4>
-  @li mf_getvarlist.sas
-  @li mf_getuniquename.sas
-  @li mf_wordsinstr1butnotstr2.sas
-  @li mf_nobs.sas
-
-  <h4> Related Macros </h4>
-  @li mp_getpk.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 90}
-**/
-
 %macro mp_guesspk(baseds
   ,outds=mp_guesspk
   ,max_guesses=3
@@ -11195,45 +7157,6 @@ run;
 %end;
 
 %mend mp_guesspk;
-/**
-  @file
-  @brief Returns a unique hash for a dataset
-  @details Ignores metadata attributes, used only to hash values. If used to
-  compare datasets, they must have their columns and rows in the same order.
-
-      %mp_hashdataset(sashelp.class,outds=myhash)
-
-      data _null_;
-        set work.myhash;
-        put hashkey=;
-      run;
-
-  ![sas md5 hash dataset log results](https://i.4gl.io/1/KorUKoyE05.png/raw)
-
-  <h4> SAS Macros </h4>
-  @li mf_getattrn.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarlist.sas
-  @li mp_rowhash.sas
-
-  <h4> Related Files </h4>
-  @li mp_hashdataset.test.sas
-  @li mp_hashdirectory.sas
-
-  @param [in] libds dataset to hash
-  @param [in] salt= () Provide a salt (could be, for instance, the dataset name)
-  @param [in] iftrue= (1=1) A condition under which the macro should be executed
-  @param [out] outds= (work._data_) The output dataset to create. This
-  will contain one column (hashkey) with one observation (a $hex32.
-  representation of the input hash)
-  |hashkey:$32.|
-  |---|
-  |28ABC74ABFC45F50794237BA5566E6CA|
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_hashdataset(
   libds,
   outds=work._data_,
@@ -11286,76 +7209,6 @@ run;
   run;
 %end;
 %mend mp_hashdataset;
-/**
-  @file
-  @brief Returns a unique hash for each file in a directory
-  @details Hashes each file in each directory, and then hashes the hashes to
-  create a hash for each directory also.
-
-  This makes use of the new `hashing_file()` and `hashing` functions, available
-  since 9.4m6. Interestingly, those functions can be used in pure macro, eg:
-
-      %put %sysfunc(hashing_file(md5,/path/to/file.blob,0));
-
-  Actual usage:
-
-      %let fpath=/some/directory;
-
-      %mp_hashdirectory(&fpath,outds=myhash,maxdepth=2)
-
-      data _null_;
-        set work.myhash;
-        put (_all_)(=);
-      run;
-
-  Whilst files are hashed in their entirety, the logic for creating a folder
-  hash is as follows:
-
-  @li Sort the files by filename (case sensitive, uppercase then lower)
-  @li Take the first 100 hashes, concatenate and hash
-  @li Concatenate this hash with another 100 hashes and hash again
-  @li Continue until the end of the folder.  This is the folder hash
-  @li If a folder contains other folders, start from the bottom of the tree -
-    the folder hashes cascade upwards so you know immediately if there is a
-    change in a sub/sub directory
-  @li If a subfolder has no content (empty) then it is ignored. No hash created.
-  @li If the file is empty, it is also ignored / no hash created.
-  @li If the target directory (&inloc) is empty, &outds will also be empty
-
-  <h4> SAS Macros </h4>
-  @li mp_dirlist.sas
-
-  <h4> Related Files </h4>
-  @li mp_hashdataset.sas
-  @li mp_hashdirectory.test.sas
-  @li mp_md5.sas
-
-  @param [in] inloc Full filepath of the file to be hashed (unquoted)
-  @param [in] iftrue= (1=1) A condition under which the macro should be executed
-  @param [in] maxdepth= (0) Set to a positive integer to indicate the level of
-    subdirectory scan recursion - eg 3, to go `./3/levels/deep`.  For unlimited
-    recursion, set to MAX.
-  @param [in] method= (MD5) the hashing method to use.  Available options:
-    @li MD5
-    @li SH1
-    @li SHA256
-    @li SHA384
-    @li SHA512
-    @li CRC32
-  @param [out] outds= (work.mp_hashdirectory) The output dataset.  Contains:
-    @li directory - the parent folder
-    @li file_hash - the hash output
-    @li hash_duration - how long the hash took (first hash always takes longer)
-    @li file_path - /full/path/to/each/file.ext
-    @li file_or_folder - "file", "folder", or "locked" for an entry that
-      is listed but cannot be opened at all (a broken link).  The hash is
-      built from files, so a locked entry contributes no row
-    @li level - the depth of the directory (top level is 0)
-
-  @version 9.4m6
-  @author Allan Bowe
-**/
-
 %macro mp_hashdirectory(inloc,
   outds=work.mp_hashdirectory,
   method=MD5,
@@ -11452,74 +7305,6 @@ run;
 %end;
 
 %mend mp_hashdirectory;
-/**
-  @file
-  @brief Performs a wrapped \%include
-  @details This macro wrapper is necessary if you need your included code to
-  know that it is being \%included.
-
-  If you are using %include in a regular program, you could make use of the
-  following macro variables:
-
-  @li SYSINCLUDEFILEDEVICE
-  @li SYSINCLUDEFILEDIR
-  @li SYSINCLUDEFILEFILEREF
-  @li SYSINCLUDEFILENAME
-
-  However these variables are NOT available inside a macro, as documented here:
-https://documentation.sas.com/doc/en/pgmsascdc/9.4_3.5/mcrolref/n1j5tcc0n2xczyn1kg1o0606gsv9.htm
-
-  This macro can be used in place of the %include statement, and will insert
-  the following (equivalent) global variables:
-
-  @li _SYSINCLUDEFILEDEVICE
-  @li _SYSINCLUDEFILEDIR
-  @li _SYSINCLUDEFILEFILEREF
-  @li _SYSINCLUDEFILENAME
-
-  These can be used whenever testing _within a macro_.  Outside of the macro,
-  the regular automatic variables will still be available (thanks to a
-  concatenated file list in the include statement).
-
-  Example usage:
-
-      filename example temp;
-      data _null_;
-        file example;
-        put '%macro test();';
-        put '%put &=_SYSINCLUDEFILEFILEREF;';
-        put '%put &=SYSINCLUDEFILEFILEREF;';
-        put '%mend; %test()';
-        put '%put &=SYSINCLUDEFILEFILEREF;';
-      run;
-      %mp_include(example)
-
-  @param [in] fileref The fileref of the file to be included. Must be provided.
-  @param [in] opts= (SOURCE2) The options to apply to the %inc statement
-  @param [in] errds= (work.mp_abort_errds) There is no clean way to end a
-    process within a %include called within a macro.  Furthermore, there is no
-    way to test if a macro is called within a %include.  To handle this
-    particular scenario, the %mp_abort() macro will test for the existence of
-    the `_SYSINCLUDEFILEDEVICE` variable and return the outputs (msg,mac) inside
-    this dataset.
-    It will then run an abort cancel FILE to stop the include running, and pass
-    the dataset back.
-
-    IMPORTANT NOTE - it is NOT possible to read this dataset as part of _this_
-    macro! When running abort cancel FILE, ALL macros are closed, so instead it
-    is necessary to invoke "%mp_abort(mode=INCLUDE)" OUTSIDE of macro wrappers.
-
-
-  @version 9.4
-  @author Allan Bowe
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mp_abort.sas
-
-  @sasjslint {"maxLineLength": 96}
-**/
-
 %macro mp_include(fileref
   ,opts=SOURCE2
   ,errds=work.mp_abort_errds
@@ -11557,40 +7342,6 @@ run;
 filename &tempref clear;
 
 %mend mp_include;
-/**
-  @file
-  @brief Initialise session with useful settings and variables
-  @details Implements a "strict" set of SAS options for use in defensive
-    programming.  Highly recommended, if you want your code to run on some
-    other machine.
-
-    This macro is recommended to be compiled and invoked in the `initProgram`
-    for SASjs [Jobs](https://cli.sasjs.io/sasjsconfig.html#jobConfig_initProgram
-    ), [Services](
-    https://cli.sasjs.io/sasjsconfig.html#serviceConfig_initProgram) and [Tests]
-    (https://cli.sasjs.io/sasjsconfig.html#testConfig_initProgram).
-
-    For non SASjs projects, you could invoke in the autoexec, or in your own
-    solution initialisation macro.
-
-
-    If you have a good idea for another useful option, setting, or global
-    variable - feel free to [raise an issue](
-    https://github.com/sasjs/core/issues/new)!
-
-    All the system variables this macro creates use the hard-coded `_SASJS_`
-    prefix - the same namespace sasjs/server uses in the pre-program it
-    generates for each session (`_SASJS_WEBOUT_HEADERS`, `_SASJS_TOKENFILE`,
-    `_SASJS_USERNAME` ...).
-
-    Setting `_SASJS_INIT` before this macro runs skips it, which is how an
-    autoexec opts out - a second pass would re-apply the options below.
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_init(
 )/*/STORE SOURCE*/;
 
@@ -11641,84 +7392,6 @@ options
 ;
 
 %mend mp_init;
-/**
-  @file mp_jsonout.sas
-  @brief Writes JSON in SASjs format to a fileref
-  @details This macro can be used to OPEN a JSON stream and send one or more
-  tables as arrays of rows, where each row can be an object or a nested array.
-
-  There are two engines available - DATASTEP or PROCJSON.
-
-  PROC JSON is fast but will produce errs like the ones below if
-  special chars are encountered.
-
-  > (ERR)OR: Some code points did not transcode.
-
-  > An object or array close is not valid at this point in the JSON text.
-
-  > Date value out of range
-
-  If this happens, try running with ENGINE=DATASTEP.
-
-  The DATASTEP engine is used to handle special SAS missing numerics, and
-  can also convert entire datasets to formatted values.  Output JSON is always
-  in UTF-8.  With ENGINE=DATASTEP, the intermediate character buffer is sized
-  from the input column length and is capped at 32767 bytes.  JSON quotes,
-  backslashes and control characters expand when escaped.  A value whose
-  serialized form exceeds its buffer may be truncated, producing invalid JSON.
-  Increasing the input column length can provide more buffer space, up to the
-  SAS limit.  Even with the maximum buffer, the serialized value including its
-  two surrounding quotes cannot exceed 32767 bytes.
-
-  Usage:
-
-        filename tmp temp;
-        data class; set sashelp.class;run;
-
-        %mp_jsonout(OPEN,jref=tmp)
-        %mp_jsonout(OBJ,class,jref=tmp)
-        %mp_jsonout(OBJ,class,dslabel=class2,jref=tmp,showmeta=Y)
-        %mp_jsonout(CLOSE,jref=tmp)
-
-        data _null_;
-        infile tmp;
-        input;putlog _infile_;
-        run;
-
-  If you are building web apps with SAS then you are strongly encouraged to use
-  the mX_createwebservice macros in combination with the
-  [sasjs adapter](https://github.com/sasjs/adapter).
-  For more information see https://sasjs.io
-
-  @param [in] action Valid values:
-    @li OPEN - opens the JSON
-    @li OBJ - sends a table with each row as an object
-    @li ARR - sends a table with each row in an array
-    @li CLOSE - closes the JSON
-  @param [in] ds The dataset to send.  Must be a work table.
-  @param [out] jref= (_webout) The fileref to which to send the JSON
-  @param [out] dslabel= The name to give the table in the exported JSON
-  @param [in] fmt= (Y) Whether to keep (Y) or strip (N) formats from the table
-  @param [in] engine= (DATASTEP) Which engine to use to send the JSON. Options:
-    @li PROCJSON (default)
-    @li DATASTEP (more reliable when data has non standard characters)
-  @param [in] missing= (NULL) Special numeric missing values can be sent as NULL
-    (eg `null`) or as STRING values (eg `".a"` or `".b"`)
-  @param [in] showmeta= (N) Set to Y to output metadata alongside each table,
-    such as the column formats and types.  The metadata is contained inside an
-    object with the same name as the table but prefixed with a dollar sign - ie,
-    `,"$tablename":{"formats":{"col1":"$CHAR1"},"types":{"COL1":"C"}}`
-  @param [in] maxobs= (MAX) Provide an integer to limit the number of input rows
-    that should be converted to JSON
-
-  <h4> Related Files </h4>
-  @li mp_ds2fmtds.sas
-
-  @version 9.2
-  @author Allan Bowe
-  @source https://github.com/sasjs/core
-
-**/
 %macro mp_jsonout(action,ds,jref=_webout,dslabel=,fmt=Y
   ,engine=DATASTEP
   ,missing=NULL
@@ -11838,13 +7511,6 @@ options
   %else %if &engine=DATASTEP %then %do;
     %datastep:
     %if &fmt=Y %then %do;
-      /**
-        * Extract format definitions
-        * First, by getting library locations from dictionary.formats
-        * Then, by exporting the width using proc format
-        * Cannot use maxw from sashelp.vformat as not always populated
-        * Cannot use fmtinfo() as not supported in all flavours
-        */
       %let tmpds1=%substr(fmtsum%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32);
       %let tmpds2=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32);
       %let tmpds3=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32);
@@ -12069,44 +7735,6 @@ options
   run;
 %end;
 %mend mp_jsonout;
-/**
-  @file
-  @brief Convert all library members to CARDS files
-  @details Gets list of members then calls the <code>%mp_ds2cards()</code> macro.
-  Usage:
-
-      %mp_lib2cards(lib=sashelp
-          , outloc= C:\temp )
-
-  The output will be one cards file in the `outloc` directory per dataset in the
-  input `lib` library.  If the `outloc` directory does not exist, it is created.
-
-  To create a single SAS file with the first 1000 records of each table in a
-  library you could use this syntax:
-
-      %mp_lib2cards(lib=sashelp
-          , outloc= /tmp
-          , outfile= myfile.sas
-          , maxobs= 1000
-      )
-
-  <h4> SAS Macros </h4>
-  @li mf_mkdir.sas
-  @li mf_trimstr.sas
-  @li mp_ds2cards.sas
-
-  @param [in] lib= () Library in which to convert all datasets
-  @param [out] outloc= (%sysfunc(pathname(work))) Location in which to store
-    output. No quotes.
-  @param [out] outfile= (0) Optional output file NAME - if provided, then
-    will create a single output file instead of one file per input table.
-  @param [in] maxobs= (max) limit output to the first <code>maxobs</code> rows
-
-  @version 9.2
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 81}
-**/
-
 %macro mp_lib2cards(lib=
     ,outloc=%sysfunc(pathname(work))
     ,maxobs=max
@@ -12148,44 +7776,6 @@ select distinct lowcase(memname)
 %end;
 
 %mend mp_lib2cards;
-/**
-  @file
-  @brief Convert all data in a library to SQL insert statements
-  @details Gets list of members then calls the <code>%mp_ds2inserts()</code>
-  macro.
-  Usage:
-
-      %mp_ds2ddl(sashelp, schema=work, fref=tempref)
-
-      %mp_lib2inserts(sashelp, schema=work, outref=tempref)
-
-      %inc tempref;
-
-
-  The output will be one file in the outref fileref.
-
-
-  <h4> SAS Macros </h4>
-  @li mp_ds2inserts.sas
-
-
-  @param [in] lib Library in which to convert all datasets to inserts
-  @param [in] flavour= (SAS) The SQL flavour to be applied to the output. Valid
-    options:
-    @li SAS (default) - suitable for regular proc sql
-    @li PGSQL - Used for Postgres databases
-  @param [in] maxobs= (max) The max number of observations (per table) to create
-  @param [out] outref= (0) Output fileref in which to create the insert
-    statements.
-    If it exists, it will be appended to, otherwise it will be created.
-  @param [out] schema= (0) The schema of the target database, or the libref.
-  @param [in] applydttm= (YES) If YES, any columns using datetime formats will
-    be converted to native DB datetime literals
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_lib2inserts(lib
     ,flavour=SAS
     ,outref=0
@@ -12226,70 +7816,6 @@ select distinct lowcase(memname)
 %end;
 
 %mend mp_lib2inserts;
-/**
-  @file
-  @brief Loads a format catalog from a staging dataset
-  @details When loading staged data, it is common to receive only the records
-  that have actually changed.  However, when loading a format catalog, if
-  records are missing they are presumed to be no longer required.
-
-  This macro will augment a staging dataset with other records from the same
-  format, to prevent loss of data - UNLESS the input dataset contains a marker
-  column, specifying that a particular row needs to be deleted (`delete_col=`).
-
-  Positions of formats are made using the FMTROW variable - this must be present
-  and unique (on TYPE / FMTNAME / FMTROW).
-
-  This macro can also be used to identify which records would be (or were)
-  considered new, modified or deleted (`loadtarget=`) by creating the following
-  tables:
-
-  @li work.outds_add
-  @li work.outds_del
-  @li work.outds_mod
-
-  For example usage, see test (under Related Macros)
-
-  @param [in] libcat The format catalog to be loaded
-  @param [in] libds The staging table to load
-  @param [in] loadtarget= (NO) Set to YES to actually load the target catalog
-  @param [in] delete_col= (_____DELETE__THIS__RECORD_____) The column used to
-    mark a record for deletion.  Values should be "Yes" or "No".
-  @param [out] auditlibds= (0) For change tracking, set to the libds of an audit
-    table as defined in mddl_dc_difftable.sas
-  @param [in] locklibds= (0) For multi-user (parallel) situations, set to the
-    libds of the DC lock table as defined in the mddl_dc_locktable.sas macro.
-  @param [out] outds_add= (0) Set a libds here to see the new records added
-  @param [out] outds_del= (0) Set a libds here to see the records deleted
-  @param [out] outds_mod= (0) Set a libds here to see the modified records
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-  @li mf_existvar.sas
-  @li mf_getuniquename.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-  @li mp_aligndecimal.sas
-  @li mp_cntlout.sas
-  @li mp_lockanytable.sas
-  @li mp_rowhash.sas
-  @li mp_storediffs.sas
-
-  <h4> Related Macros </h4>
-  @li mddl_dc_difftable.sas
-  @li mddl_dc_locktable.sas
-  @li mp_loadformat.test.1.sas
-  @li mp_loadformat.test.2.sas
-  @li mp_lockanytable.sas
-  @li mp_stackdiffs.sas
-
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_loadformat(libcat,libds
   ,loadtarget=NO
   ,auditlibds=0
@@ -12378,9 +7904,6 @@ select count(distinct catx('|',type,fmtname,fmtrow)) into: cnt from &libds;
   ,msg=%str(Non-unique primary key on &libds)
 )
 
-/**
-  * First, extract only relevant formats from the catalog
-  */
 proc sql noprint;
 select distinct
   case
@@ -12410,9 +7933,6 @@ data &base_fmts/note2err;
   )
 run;
 
-/**
-  * Ensure input table and base_formats have consistent lengths and types
-  */
 data &inlibds/nonote2err;
   length &delete_col $3 FMTROW 8 start end label $32767 fmthash $32;
   if 0 then set &base_fmts;
@@ -12443,9 +7963,6 @@ data &inlibds/nonote2err;
   )
 run;
 
-/**
-  * Identify new records
-  */
 proc sql;
 create table &outds_add(drop=&delete_col) as
   select a.*
@@ -12456,9 +7973,6 @@ create table &outds_add(drop=&delete_col) as
     and upcase(a.&delete_col) ne "YES"
   order by type, fmtname, fmtrow;
 
-/**
-  * Identify modified records
-  */
 create table &outds_mod (drop=&delete_col) as
   select a.*
   from &inlibds a
@@ -12468,9 +7982,6 @@ create table &outds_mod (drop=&delete_col) as
     and a.fmthash ne b.fmthash
   order by type, fmtname, fmtrow;
 
-/**
-  * Identify deleted records
-  */
 create table &outds_del(drop=&delete_col) as
   select a.*
   from &inlibds a
@@ -12479,12 +7990,6 @@ create table &outds_del(drop=&delete_col) as
   where upcase(a.&delete_col)="YES"
   order by type, fmtname, fmtrow;
 
-/**
-  * Identify fully deleted formats (where every record is removed)
-  * These require to be explicitly deleted in proc format
-  * del1 - identify _partial_ deletes
-  * del2 - exclude these, and also formats that come with _additions_
-  */
 create table &del1 as
   select a.*
   from &base_fmts a
@@ -12618,42 +8123,6 @@ create table &del2 as
   %put _local_;
 %end;
 %mend mp_loadformat;
-/**
-  @file
-  @brief Mechanism for locking tables to prevent parallel modifications
-  @details Uses a control table to enable ANY table to be locked for updates
-  (not just SAS datasets).
-  Only useful if every update uses the macro!   Used heavily within
-  [Data Controller for SAS](https://datacontroller.io).
-
-  @param [in] action The action to be performed.  Valid values:
-    @li LOCK - Sets the lock flag, also confirms if a SAS lock is available
-    @li UNLOCK - Unlocks the table
-  @param [in] lib= (WORK) The libref of the table to lock.  Should already be
-    assigned.
-  @param [in] ds= (0) The dataset to lock
-  @param [in] ref= A meaningful reference to enable the lock to be traced. Max
-    length is 200 characters.
-  @param [out] ctl_ds= (0) The control table which controls the actual locking.
-    Should already be assigned and available.  The definition is available by
-    running the mddl_dc_locktable.sas macro.
-
-  @param [in] loops= (25) Number of times to check for a lock.
-  @param [in] loop_secs= (1) Seconds to wait between each lock attempt
-
-  <h4> SAS Macros </h4>
-  @li mf_fmtdttm.sas
-  @li mp_abort.sas
-  @li mp_lockfilecheck.sas
-  @li mf_getuser.sas
-
-  <h4> Related Macros </h4>
-  @li mp_lockanytable.test.sas
-
-  @version 9.2
-
-**/
-
 %macro mp_lockanytable(
   action
   ,lib= WORK
@@ -12758,10 +8227,6 @@ run;
         , LOCK_REF="&ref"
       where LOCK_LIB ="&lib" and LOCK_DS="&ds";
     quit;
-    /**
-      * NOTE - occasionally SQL server will return an err code (deadlocked
-      * transaction).  If so, ignore it, keep calm, and carry on..
-      */
     %if &syscc>0 %then %do;
       data _null_;
         putlog 'NOTE-' / 'NOTE-';
@@ -12868,30 +8333,6 @@ run;
 %mend mp_lockanytable;
 
 
-/**
-  @file
-  @brief Aborts if a SAS lock file is in place, or if one cannot be applied.
-  @details Used in conjuction with the mp_lockanytable macro.
-  More info here: https://sasensei.com/flash/24
-
-  Usage:
-
-      data work.test; a=1;run;
-      %mp_lockfilecheck(work.test)
-
-  @param [in] libds The libref.dataset for which to check the lock status
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getattrc.sas
-
-  <h4> Related Macros </h4>
-  @li mp_lockanytable.sas
-  @li mp_lockfilecheck.test.sas
-
-  @version 9.2
-**/
-
 %macro mp_lockfilecheck(
   libds
 )/*/STORE SOURCE*/;
@@ -12971,54 +8412,6 @@ lock &libds clear;
 )
 
 %mend mp_lockfilecheck;
-/**
-  @file
-  @brief Create sample data based on the structure of an empty table
-  @details Many SAS projects involve sensitive datasets.  One way to _ensure_
-    the data is anonymised, is never to receive it in the first place!  Often
-    consultants are provided with empty tables, and expected to create complex
-    ETL flows.
-
-    This macro can help by taking an empty table, and populating it with data
-    according to the variable types and formats.
-
-    TODO:
-      @li Consider dates, datetimes, times, integers etc
-
-  Usage:
-
-      proc sql;
-      create table work.example(
-        TX_FROM float format=datetime19.,
-        DD_TYPE char(16),
-        DD_SOURCE char(2048),
-        DD_SHORTDESC char(256),
-        constraint pk primary key(tx_from, dd_type,dd_source),
-        constraint nnn not null(DD_SHORTDESC)
-      );
-      %mp_makedata(work.example)
-
-  @param [in] libds The empty table (libref.dataset) in which to create data
-  @param [out] obs= (500) The maximum number of records to create.  The table
-    is sorted with nodup on the primary key, so the actual number of records may
-    be lower than this.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mf_getvarlen.sas
-  @li mf_getvarlist.sas
-  @li mf_islibds.sas
-  @li mf_nobs.sas
-  @li mp_getpk.sas
-
-  <h4> Related Macros </h4>
-  @li mp_makedata.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_makedata(libds
   ,obs=500
 )/*/STORE SOURCE*/;
@@ -13076,51 +8469,6 @@ proc sql;
 drop table &ds1, &ds2;
 
 %mend mp_makedata;
-/**
-  @file
-  @brief Generates an md5 expression for hashing a set of variables
-  @details This is the same algorithm used to hash records in
-  [Data Controller for SAS](https://datacontroller.io).
-
-  It is not designed to be efficient - it is designed to be effective,
-  given the range of edge cases (large floating points, special missing
-  numerics, thousands of columns, very wide columns).
-
-  It can be used only in data step, eg as follows:
-
-      data _null_;
-        set sashelp.class;
-        hashvar=%mp_md5(cvars=name sex, nvars=age height weight);
-        put hashvar=;
-      run;
-
-  Unfortunately it will not run in SQL - it fails with the following message:
-
-  > The width value for HEX is out of bounds. It should be between 1 and 16
-
-  The macro will also cause errors if the data contains (non-special) missings
-  and the (undocumented) `options dsoptions=nonote2err;` is in effect.
-
-  This can be avoided in two ways:
-
-  @li Global option:  `options dsoptions=nonote2err;`
-  @li Data step option: `data YOURLIB.YOURDATASET /nonote2err;`
-
-  For very wide tables (hundreds or thousands of columns) consider using
-  `mp_rowhash.sas`, which builds the same type of row hash iteratively and
-  avoids creating a single, very long concatenated SAS expression.
-
-  @param [in] cvars= () Space seperated list of character variables
-  @param [in] nvars= () Space seperated list of numeric variables
-
-  <h4> Related Programs </h4>
-  @li mp_init.sas
-  @li mp_rowhash.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_md5(cvars=,nvars=);
 %local i var sep;
 put(md5(
@@ -13138,32 +8486,6 @@ put(md5(
   %end;
 ),$hex32.)
 %mend mp_md5;
-/**
-  @file
-  @brief Logs a message in a dataset every time it is invoked
-  @details If the dataset does not exist, it is created.
-  Usage:
-
-      %mp_perflog(started)
-      %mp_perflog()
-      %mp_perflog(startanew,libds=work.newdataset)
-      %mp_perflog(finished,libds=work.newdataset)
-      %mp_perflog(finished)
-
-
-  @param [in] label Provide label to go into the control dataset
-  @param [in] libds= (work.mp_perflog) Provide a dataset in which to store
-    performance stats.  Default name is <code>work.mp_perflog</code>;
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-
-  @version 9.2
-  @author Allan Bowe
-  @source https://github.com/sasjs/core
-
-**/
-
 %macro mp_perflog(label,libds=work.mp_perflog
 )/*/STORE SOURCE*/;
 
@@ -13184,54 +8506,6 @@ put(md5(
   quit;
 
 %mend mp_perflog;
-/**
-  @file
-  @brief Enables previous observations to be re-instated
-  @details Remembers the last X observations by storing them in a hash table.
-  Is a convenience over the use of lag() or retain, when an entire observation
-  needs to be restored.
-
-  This macro will also restore automatic variables (such as _n_ and _error_).
-
-  Example Usage:
-
-      data example;
-        set sashelp.class;
-        calc_var=_n_*3;
-        %* initialise hash and save from PDV ;
-        %mp_prevobs(INIT,history=2)
-        if _n_ =10 then do;
-          %* fetch previous but 1 record;
-          %mp_prevobs(FETCH,-2)
-          put _n_= name= age= calc_var=;
-          %* fetch previous record;
-          %mp_prevobs(FETCH,-1)
-          put _n_= name= age= calc_var=;
-          %* reinstate current record ;
-          %mp_prevobs(FETCH,0)
-          put _n_= name= age= calc_var=;
-        end;
-      run;
-
-  Result:
-
-  <img src="https://imgur.com/PSjHoET.png" alt="mp_prevobs sas" width="400"/>
-
-  Credit is made to `data _null_` for authoring this very helpful paper:
-  https://www.lexjansen.com/pharmasug/2008/cc/CC08.pdf
-
-  @param [in] action Either FETCH a current or previous record, or INITialise.
-  @param [in] record The relative (to current) position of the previous row
-    to return.
-  @param [in] history= (5) The number of records to retain in the hash table.
-  @param [in] prefix= (mp_prevobs) The prefix to give to the variables used to
-    store the hash name and index.
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_prevobs(action,record,history=5,prefix=mp_prevobs
 )/*/STORE SOURCE*/;
 %let action=%upcase(&action);
@@ -13272,52 +8546,6 @@ put(md5(
 %end;
 
 %mend mp_prevobs;
-/**
-  @file
-  @brief Returns all children from a hierarchy table for a specified parent
-  @details Where data stores hierarchies in a simple parent / child mapping,
-    it is not always straightforward to extract all the children for a
-    particular parent.  This problem is known as a recursive self join.  This
-    macro will extract all the descendents for a parent.
-  Usage:
-
-      data have;
-        p=1;c=2;output;
-        p=2;c=3;output;
-        p=2;c=4;output;
-        p=3;c=5;output;
-        p=6;c=7;output;
-        p=8;c=9;output;
-      run;
-
-      %mp_recursivejoin(base_ds=have
-        ,outds=want
-        ,matchval=1
-        ,parentvar=p
-        ,childvar=c
-        )
-
-  @param [in] base_ds= base table containing hierarchy (not modified)
-  @param [out] outds= the output dataset to create with the generated hierarchy
-  @param [in] matchval= the ultimate parent from which to filter
-  @param [in] parentvar= name of the parent variable
-  @param [in] childvar= () name of the child variable (should be same type as
-    parent)
-  @param [in] mdebug= (0) Set to 1 to prevent temp tables being dropped
-  @param [in] iter= () Reserved for internal / recursive use by the macro itself
-  @param [in] maxiter= (500) Maximum number of iterations to avoid infinite loop
-
-
-  @returns outds contains the following variables:
-    - level (0 = top level)
-    - &parentvar
-    - &childvar (null if none found)
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_recursivejoin(base_ds=
     ,outds=
     ,matchval=
@@ -13365,62 +8593,6 @@ insert into &outds select distinct * from &append_ds;
 %end;
 
 %mend mp_recursivejoin;
-/**
-  @file
-  @brief Performs a text substitution on a file
-  @details Performs a find and replace on a file, either in place or to a new
-  file. Can be used on files where lines are longer than 32767.
-
-  Works by reading in the file byte by byte, then marking the beginning and end
-  of each matched string, before finally doing the replace.
-
-  Full credit for this highly efficient and syntactically satisfying SAS logic
-  goes to [Bartosz Jabłoński](https://www.linkedin.com/in/yabwon), founder of
-  the [SAS Packages](https://github.com/yabwon/SAS_PACKAGES) framework.
-
-  Usage:
-
-      %let file="%sysfunc(pathname(work))/file.txt";
-      %let str=replace/me;
-      %let rep=with/this;
-      data _null_;
-        file &file;
-        put 'blahblah';
-        put "blahblah&str.blah";
-        put 'blahblahblah';
-      run;
-      %mp_replace(&file, findvar=str, replacevar=rep)
-      data _null_;
-        infile &file;
-        input;
-        list;
-      run;
-
-  Note - if you are running a version of SAS that will allow the io package in
-  LUA, you can also use this macro: mp_gsubfile.sas
-
-  @param [in] infile The QUOTED path to the file on which to perform the
-    substitution.  Note that you can extract the pathname from a fileref using
-    the pathname function, eg: `"%sysfunc(pathname(fref))"`;
-  @param [in] findvar= Macro variable NAME containing the string to search for
-  @param [in] replacevar= Macro variable NAME containing the replacement string
-  @param [out] outfile= (0) Optional QUOTED path to the adjusted output file (to
-    avoid overwriting the first file).
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-
-  <h4> Related Macros </h4>
-  @li mp_chop.sas
-  @li mp_gsubfile.sas
-  @li mp_replace.test.sas
-
-  @version 9.4
-  @author Bartosz Jabłoński
-  @author Allan Bowe
-**/
-
 %macro mp_replace(infile,
   findvar=,
   replacevar=,
@@ -13527,20 +8699,6 @@ run;
 /* %put &sysmacroname took %sysevalf(%sysfunc(datetime())-&dttm) secs to run; */
 
 %mend mp_replace;
-/**
-  @file
-  @brief Reset when an err condition occurs
-  @details When building apps, sometimes an operation must be attempted that
-  can cause an err condition.  There is no try catch in SAS! So the err state
-  must be caught and reset.
-
-  This macro attempts to do that reset.
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_reseterror(
 )/*/STORE SOURCE*/;
 
@@ -13554,27 +8712,6 @@ options obs=max replace nosyntaxcheck;
 %end;
 
 %mend mp_reseterror;
-/**
-  @file
-  @brief Reset an option to original value
-  @details Inspired by the SAS Jedi -
-https://blogs.sas.com/content/sastraining/2012/08/14/jedi-sas-tricks-reset-sas-system-options
-
-  Called as follows:
-
-      options obs=30 ps=max;
-      %mp_resetoption(OBS)
-      %mp_resetoption(PS)
-
-
-  @param [in] option the option to reset
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 93}
-**/
-
 %macro mp_resetoption(option /* the option to reset */
 )/*/STORE SOURCE*/;
 
@@ -13594,80 +8731,6 @@ https://blogs.sas.com/content/sastraining/2012/08/14/jedi-sas-tricks-reset-sas-s
   %put &sysmacroname: reset option feature unavailable on &sysvlong;
 %end;
 %mend mp_resetoption;
-/**
-  @file
-  @brief Generate and apply retained key values to a staging table
-  @details This macro will populate a staging table with a Retained Key based on
-  a business key and a base (target) table.
-
-  Definition of retained key ([source](
-    http://bukhantsov.org/2012/04/what-is-data-vault/)):
-
-  > The retained key is a key which is mapped to business key one-to-one. In
-  > comparison,  the surrogate key includes time and there can be many surrogate
-  > keys corresponding to one business key. This explains the name of the key,
-  > it is retained with insertion of a new version of a row while surrogate key
-  > is increasing.
-
-  This macro is designed to be used as part of a wider load / ETL process (such
-  as the one in [Data Controller for SAS](https://datacontroller.io)).
-
-  Specifically, the macro assumes that the base table has already been 'locked'
-  (eg with the mp_lockanytable.sas macro) prior to invocation.  Also, several
-  tables are assumed to exist (names are configurable):
-
-  @li work.staging_table - the staged data, minus the retained key element
-  @li permlib.base_table - the target table to be loaded (**not** loaded by this
-    macro)
-  @li permlib.maxkeytable - optional, used to store load metaadata.
-    The definition is available in mddl_dc_maxkeytable.sas as follows:
-    `%mddl_dc_maxkeytable()`.
-  @li permlib.locktable - Necessary if maxkeytable is being populated. The
-    definition is available in mddl_dc_locktable.sas as follows:
-    `%mddl_dc_locktable()`.
-
-
-  @param [in] base_lib= (WORK) Libref of the base (target) table.
-  @param [in] base_dsn= (BASETABLE) Name of the base (target) table.
-  @param [in] append_lib= (WORK) Libref of the staging table
-  @param [in] append_dsn= (APPENDTABLE) Name of the staging table
-  @param [in] retained_key= (DEFAULT_RK) Name of RK to generate (should exist on
-    base table)
-  @param [in] business_key= (PK1 PK2) Business key against which to generate
-    RK values.  Should be unique and not null on the staging table.
-  @param [in] check_uniqueness=(NO) Set to yes to perform a uniqueness check.
-    Recommended if there is a chance that the staging data is not unique on the
-    business key.
-  @param [in] maxkeytable= (0) Provide a maxkeytable libds reference here, to
-    store load metadata (maxkey val, load time).  Set to zero if metadata is not
-    required, eg, when preparing a 'dummy' load. Structure is described above.
-    See below for sample data.
-    |KEYTABLE:$32.|KEYCOLUMN:$32.|MAX_KEY:best.|PROCESSED_DTTM:E8601DT26.6|
-    |---|---|---|---|
-    |`DC487173.MPE_SELECTBOX `|`SELECTBOX_RK `|`55 `|`1950427787.8 `|
-    |`DC487173.MPE_FILTERANYTABLE `|`filter_rk `|`14 `|`1951053886.8 `|
-  @param [in] locktable= (0) If updating the maxkeytable, provide the libds
-    reference to the lock table (per mp_lockanytable.sas macro)
-  @param [in] filter_str= Apply a filter - useful for SCD2 or BITEMPORAL loads.
-    Example: `filter_str=%str( (where=( &now < &tech_to)) )`
-  @param [out] outds= (WORK.APPEND) Output table (staging table + retained key)
-
-  <h4> SAS Macros </h4>
-  @li mf_existvar.sas
-  @li mf_fmtdttm.sas
-  @li mf_getquotedstr.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-  @li mp_lockanytable.sas
-
-  <h4> Related Macros </h4>
-  @li mp_filterstore.sas
-  @li mp_retainedkey.test.sas
-
-  @version 9.2
-
-**/
-
 %macro mp_retainedkey(
   base_lib=WORK
   ,base_dsn=BASETABLE
@@ -13746,9 +8809,6 @@ proc sql noprint;
 select sum(max(&retained_key),0) format=32. into: maxkey trimmed
   from &base_libds;
 
-/**
-  * get base table RK and bus field values for lookup
-  */
 proc sql noprint;
 create table &tempds1 as
   select distinct &comma_pk,&retained_key
@@ -13794,9 +8854,6 @@ select count(*) into: newkey_cnt
   where missing(&retained_key);
 quit;
 
-/**
-  * Update maxkey table if link provided
-  */
 %if &maxkeytable ne 0 %then %do;
   proc sql noprint;
   select count(*) into: check from &maxkeytable
@@ -13840,38 +8897,6 @@ data &outds(drop=&tempvar);
 run;
 
 %mend mp_retainedkey;
-
-/**
-  @file
-  @brief Iterative row-level MD5 hash generator
-  @details Generates DATA step statements that compute a deterministic,
-    row-level MD5 hash using a Merkle-style construction.  Each variable is
-    hashed independently and the resulting raw 16-byte digests are combined
-    iteratively.  This avoids concatenating the per-variable hex digests into a
-    single SAS character expression, which overflows when datasets contain many
-    variables.
-
-    Temporary variables use five leading underscores.
-
-    This macro is called from inside a DATA step.  The caller is responsible
-    for declaring the output hash column if it does not already exist on the
-    input dataset.
-
-    Variables are hashed in the order supplied.  If a particular variable
-    needs to influence the hash first (for example the previous row hash in
-    `mp_hashdataset`, or business dates in Data Controller's bitemporal
-    loader) simply list it first in `cvars` or `nvars`.
-
-  @param [in] md5_col= Name of the output hash column.
-  @param [in] cvars= Space separated list of character variables to hash.
-  @param [in] nvars= Space separated list of numeric variables to hash.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-
-  @version 9.3M5
-  @author Allan Bowe
-**/
 
 %macro mp_rowhash(
     md5_col=
@@ -13934,31 +8959,6 @@ run;
   &md5_col = put(&state, $hex32.);
 
 %mend mp_rowhash;
-/**
-  @file mp_searchcols.sas
-  @brief Searches all columns in a library
-  @details
-  Scans a set of libraries and creates a dataset containing all source tables
-    containing one or more of a particular set of columns
-
-  Usage:
-
-      %mp_searchcols(libs=sashelp work, cols=name sex age)
-
-  @param [in] libs= (SASHELP)
-    Space separated list of libraries to search for columns
-  @param [in] cols=
-    Space separated list of column names to search for (not case sensitive)
-  @param [out] outds= (mp_searchcols)
-    The table to create with the results.  Will have one line per table match.
-  @param [in] match= (ANY) The match type. Valid values:
-    @li ANY - The table contains at least one of the columns
-    @li WILD - The table contains a column with a name that partially matches
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_searchcols(libs=sashelp
   ,cols=
   ,outds=mp_searchcols
@@ -14038,50 +9038,6 @@ drop table &tempds;
 %put &sysmacroname process finished at %sysfunc(datetime(),datetime19.);
 
 %mend mp_searchcols;
-/**
-  @file
-  @brief Searches all data in a library
-  @details
-  Scans an entire library and creates a copy of any table
-    containing a specific string OR numeric value.  Only
-    matching records are written out.
-    If both a string and numval are provided, the string
-    will take precedence.
-
-  Usage:
-
-      %mp_searchdata(lib=sashelp, string=Jan)
-      %mp_searchdata(lib=sashelp, ds=bird, numval=1)
-      %mp_searchdata(lib=sashelp, ds=class, string=l,outobs=5)
-
-
-  Outputs zero or more tables to an MPSEARCH library with specific records.
-
-  @param [in] lib=  The libref to search (should be already assigned)
-  @param [in] ds= The dataset to search (leave blank to search entire library)
-  @param [in] string= () String value to search (case sensitive, can be partial)
-  @param [in] numval= Numeric value to search (must be exact)
-  @param [out] outloc= (0) Optionally specify the directory in which to
-    create the the output datasets with matching rows.  By default it will
-    write them to a temporary subdirectory within the WORK folder.
-  @param [out] outlib= (MPSEARCH) Assign a different libref to the output
-    library containing the matching datasets / records
-  @param [in] outobs= set to a positive integer to restrict the number of
-    observations
-  @param [in] filter_text= (1=1) Add a (valid) filter clause to further filter
-    the results.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mf_getvarlist.sas
-  @li mf_getvartype.sas
-  @li mf_mkdir.sas
-  @li mf_nobs.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-
 %macro mp_searchdata(lib=
   ,ds=
   ,string= /* the query will use a contains (?) operator */
@@ -14169,33 +9125,6 @@ select distinct memname into: table_list separated by ' '
 %put process finished at %sysfunc(datetime(),datetime19.);
 
 %mend mp_searchdata;
-/**
-  @file
-  @brief Logs a key value pair a control dataset
-  @details If the dataset does not exist, it is created.  Usage:
-
-      %mp_setkeyvalue(someindex,22,type=N)
-      %mp_setkeyvalue(somenewindex,somevalue)
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-
-  <h4> Related Macros </h4>
-  @li mf_getvalue.sas
-
-  @param [in] key Provide a key on which to perform the lookup
-  @param [in] value Provide a value
-  @param [in] type= (C) Either C or N will populate valc and valn respectively.
-    C is default.
-  @param [out] libds= (work.mp_setkeyvalue) Define the target table to hold
-    the parameters
-
-  @version 9.2
-  @author Allan Bowe
-  @source https://github.com/sasjs/core
-
-**/
-
 %macro mp_setkeyvalue(key,value,type=C,libds=work.mp_setkeyvalue
 )/*/STORE SOURCE*/;
 
@@ -14225,50 +9154,6 @@ select distinct memname into: table_list separated by ' '
   quit;
 
 %mend mp_setkeyvalue;
-/**
-  @file
-  @brief Sorts a SAS dataset in place, preserving constraints
-  @details Generally if a dataset contains indexes, then it is not necessary to
-  sort it before performing operations such as merges / joins etc.
-  That said, there are a few edge cases where it can be desirable:
-
-    @li To allow adjacent records to be viewed directly in the dataset
-    @li To apply compression, or to remove deleted records
-    @li To improve performance for specific queries
-
-  This macro will only work for BASE (V9) engine libraries.  It works by
-  creating a copy of the dataset (without data, WITH constraints) in the same
-  library, appending a sorted view into it, and finally - renaming it.
-
-  Example usage:
-
-      proc sql;
-      create table work.example as
-        select * from sashelp.class;
-      alter table work.example
-        add constraint pk primary key(name);
-      %mp_sortinplace(work.example)
-
-  @param [in] libds The libref.datasetname that needs to be sorted
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-  @li mf_getengine.sas
-  @li mf_getquotedstr.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarlist.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-  @li mp_getpk.sas
-
-  <h4> Related Macros </h4>
-  @li mp_sortinplace.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_sortinplace(libds
 )/*/STORE SOURCE*/;
 
@@ -14347,218 +9232,6 @@ run;
 
 
 %mend mp_sortinplace;
-/**
-  @file
-  @brief Prepares an audit table for stacking (re-applying) the changes.
-  @details When the underlying data from a Base Table is refreshed, it can be
-    helpful to have any previously-applied changes, re-applied.
-
-    Such situation might arise if you are applying those changes using a tool
-    like [Data Controller for SAS®](https://datacontroller.io) - which records
-    all such changes in an audit table.
-    It may also apply if you are preparing a series of specific cell-level
-    transactions, that you would like to apply to multiple sets of (similarly
-    structured) Base Tables.
-
-    In both cases, it is necessary that the transactions are stored using
-    the mp_storediffs.sas macro, or at least that the underlying table is
-    structured as per the definition in mddl_dc_difftable.sas
-
-    <b>This</b> macro is used to convert the stored changes (tall format) into
-    staged changes (wide format), with base table values incorporated (in the
-    case of modified rows), ready for the subsequent load process.
-
-    Essentially then, what this macro does, is turn a table like this:
-
-|KEY_HASH:$32.|MOVE_TYPE:$1.|TGTVAR_NM:$32.|IS_PK:best.|IS_DIFF:best.|TGTVAR_TYPE:$1.|OLDVAL_NUM:best32.|NEWVAL_NUM:best32.|OLDVAL_CHAR:$32765.|NEWVAL_CHAR:$32765.|
-|---|---|---|---|---|---|---|---|---|---|
-|`27AA6F7581052E7FF48E1BCA901313FB `|`A `|`NAME `|`1 `|`-1 `|`C `|`. `|`. `|` `|`Newbie `|
-|`27AA6F7581052E7FF48E1BCA901313FB `|`A `|`AGE `|`0 `|`-1 `|`N `|`. `|`13 `|` `|` `|
-|`27AA6F7581052E7FF48E1BCA901313FB `|`A `|`HEIGHT `|`0 `|`-1 `|`N `|`. `|`65.3 `|` `|` `|
-|`27AA6F7581052E7FF48E1BCA901313FB `|`A `|`SEX `|`0 `|`-1 `|`C `|`. `|`. `|` `|`F `|
-|`27AA6F7581052E7FF48E1BCA901313FB `|`A `|`WEIGHT `|`0 `|`-1 `|`N `|`. `|`98 `|` `|` `|
-|`86703FDE9E87DD5C0F8E1072545D0128 `|`D `|`NAME `|`1 `|`-1 `|`C `|`. `|`. `|`Alfred `|` `|
-|`86703FDE9E87DD5C0F8E1072545D0128 `|`D `|`AGE `|`0 `|`-1 `|`N `|`14 `|`. `|` `|` `|
-|`86703FDE9E87DD5C0F8E1072545D0128 `|`D `|`HEIGHT `|`0 `|`-1 `|`N `|`69 `|`. `|` `|` `|
-|`86703FDE9E87DD5C0F8E1072545D0128 `|`D `|`SEX `|`0 `|`-1 `|`C `|`. `|`. `|`M `|` `|
-|`86703FDE9E87DD5C0F8E1072545D0128 `|`D `|`WEIGHT `|`0 `|`-1 `|`N `|`112.5 `|`. `|` `|` `|
-|`64489C85DC2FE0787B85CD87214B3810 `|`M `|`NAME `|`1 `|`0 `|`C `|`. `|`. `|`Alice `|`Alice `|
-|`64489C85DC2FE0787B85CD87214B3810 `|`M `|`AGE `|`0 `|`1 `|`N `|`13 `|`99 `|` `|` `|
-|`64489C85DC2FE0787B85CD87214B3810 `|`M `|`HEIGHT `|`0 `|`0 `|`N `|`56.5 `|`56.5 `|` `|` `|
-|`64489C85DC2FE0787B85CD87214B3810 `|`M `|`SEX `|`0 `|`0 `|`C `|`. `|`. `|`F `|`F `|
-|`64489C85DC2FE0787B85CD87214B3810 `|`M `|`WEIGHT `|`0 `|`0 `|`N `|`84 `|`84 `|` `|` `|
-
-    Into three tables like this:
-
-  <b> `work.outmod`: </b>
-  |NAME:$8.|SEX:$1.|AGE:best.|HEIGHT:best.|WEIGHT:best.|
-  |---|---|---|---|---|
-  |`Alice `|`F `|`99 `|`56.5 `|`84 `|
-
-  <b> `work.outadd`: </b>
-  |NAME:$8.|SEX:$1.|AGE:best.|HEIGHT:best.|WEIGHT:best.|
-  |---|---|---|---|---|
-  |`Newbie `|`F `|`13 `|`65.3 `|`98 `|
-
-  <b> `work.outdel`: </b>
-  |NAME:$8.|SEX:$1.|AGE:best.|HEIGHT:best.|WEIGHT:best.|
-  |---|---|---|---|---|
-  |`Alfred `|`M `|`14 `|`69 `|`112.5 `|
-
-    As you might expect, there are a bunch of extra features and checks.
-
-    The macro supports both SCD2 (TXTEMPORAL) and UPDATE loadtypes. If the
-    base table contains a PROCESSED_DTTM column (or similar), this can be
-    ignored by declaring it in the `processed_dttm_var` parameter.
-
-    The macro is also flexible where columns have been added or removed from
-    the base table UNLESS there is a change to the primary key.
-
-    Changes to the primary key fields are NOT supported, and are likely to cause
-    unexpected results.
-
-    The following pre-flight checks are made:
-
-    @li All primary key columns exist on the base table
-    @li There is no change in variable TYPE for any of the columns
-    @li There is no reduction in variable LENGTH below the max-length of the
-      supplied values
-
-    Rules for stacking changes are as follows:
-
-    <table>
-    <tr>
-      <th>Transaction Type</th><th>Key Behaviour</th><th>Column Behaviour</th>
-    </tr>
-    <tr>
-      <td>Deletes</td>
-      <td>
-        The row is added to `&outDEL.` UNLESS it no longer exists
-        in the base table, in which case it is added to `&errDS.` instead.
-      </td>
-      <td>
-        Deletes are unaffected by the addition or removal of non Primary-Key
-        columns.
-      </td>
-    </tr>
-    <tr>
-      <td>Inserts</td>
-      <td>
-        Previously newly added rows are added to the `outADD` table UNLESS they
-        are present in the Base table.<br>In this case they are added to the
-        `&errDS.` table instead.
-      </td>
-      <td>
-        Inserts are unaffected by the addition of columns in the Base Table
-        (they are padded with blanks).  Deleted columns are only a problem if
-        they appear on the previous insert - in which case the record is added
-        to `&errDS.`.
-      </td>
-    </tr>
-    <tr>
-      <td>Updates</td>
-      <td>
-        Previously modified rows are merged with base table values such that
-        only the individual cells that were _previously_ changed are re-applied.
-        Where the row contains cells that were not marked as having changed in
-        the prior transaction, the 'blanks' are filled with base table values in
-        the `outMOD` table.<br>
-        If the row no longer exists on the base table, then the row is added to
-        the `errDS` table instead.
-      </td>
-      <td>
-        Updates are unaffected by the addition of columns in the Base Table -
-        the new cells are simply populated with Base Table values.  Deleted
-        columns are only a problem if they relate to a modified cell
-        (`is_diff=1`) - in which case the record is added to `&errDS.`.
-      </td>
-    </tr>
-    </table>
-
-    To illustrate the above with a diagram:
-
-  @dot
-    digraph {
-      rankdir="TB"
-      start[label="Transaction Type?" shape=Mdiamond]
-      del[label="Does Base Row exist?" shape=rectangle]
-      add [label="Does Base Row exist?" shape=rectangle]
-      mod [label="Does Base Row exist?" shape=rectangle]
-      chkmod [label="Do all modified\n(is_diff=1) cells exist?" shape=rectangle]
-      chkadd [label="Do all inserted cells exist?" shape=rectangle]
-      outmod [label="outMOD\nTable" shape=Msquare style=filled]
-      outadd [label="outADD\nTable" shape=Msquare style=filled]
-      outdel [label="outDEL\nTable" shape=Msquare style=filled]
-      outerr [label="ErrDS Table" shape=Msquare fillcolor=Orange style=filled]
-      start -> del [label="Delete"]
-      start -> add [label="Insert"]
-      start -> mod [label="Update"]
-
-      del -> outdel [label="Yes"]
-      del -> outerr [label="No" color="Red" fontcolor="Red"]
-      add -> chkadd [label="No"]
-      add -> outerr [label="Yes" color="Red" fontcolor="Red"]
-      mod -> outerr [label="No" color="Red" fontcolor="Red"]
-      mod -> chkmod [label="Yes"]
-      chkmod -> outerr [label="No" color="Red" fontcolor="Red"]
-      chkmod -> outmod [label="Yes"]
-      chkadd -> outerr [label="No" color="Red" fontcolor="Red"]
-      chkadd -> outadd [label="Yes"]
-
-    }
-  @enddot
-
-    For examples of usage, check out the mp_stackdiffs.test.sas program.
-
-
-  @param [in] baselibds Base Table against which the changes will be applied,
-    in libref.dataset format.
-  @param [in] auditlibds Dataset with previously applied transactions, to be
-    re-applied. Use libref.dataset format.
-    DDL as follows:  %mddl_dc_difftable()
-  @param [in] key Space seperated list of key variables
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
-  @param [in] processed_dttm_var= (0) If a variable is being used to mark
-    the processed datetime, put the name of the variable here.  It will NOT
-    be included in the staged dataset (the load process is expected to
-    provide this)
-  @param [out] errds= (work.errds) Output table containing problematic records.
-    The columns of this table are:
-    @li PK_VARS - Space separated list of primary key variable names
-    @li PK_VALS - Slash separted list of PK variable values
-    @li ERR_MSG - Explanation of why this record is problematic
-  @param [out] outmod= (work.outmod) Output table containing modified records
-  @param [out] outadd= (work.outadd) Output table containing additional records
-  @param [out] outdel= (work.outdel) Output table containing deleted records
-
-  <h4> SAS Macros </h4>
-  @li mf_existvarlist.sas
-  @li mf_getquotedstr.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mf_islibds.sas
-  @li mf_nobs.sas
-  @li mf_wordsinstr1butnotstr2.sas
-  @li mp_abort.sas
-  @li mp_ds2squeeze.sas
-  @li mf_getvarlist.sas
-
-  <h4> Related Macros </h4>
-  @li mddl_dc_difftable.sas
-  @li mp_stackdiffs.test.sas
-  @li mp_storediffs.sas
-  @li mp_stripdiffs.sas
-
-  @todo The current approach assumes that a variable called KEY_HASH is not on
-    the base table.  This part will need to be refactored (eg using
-    mf_getuniquename.sas) when such a use case arises.
-
-  @version 9.2
-  @author Allan Bowe
-  @sasjslint {"maxLineLength": 164}
-**/
-/** @cond */
-
 %macro mp_stackdiffs(baselibds
   ,auditlibds
   ,key
@@ -14624,10 +9297,6 @@ data &errds;
   stop;
 run;
 
-/**
-  * Prepare raw DELETE table
-  * Records are in the OLDVAL_xxx columns
-  */
 %let keepvars=MOVE_TYPE KEY_HASH TGTVAR_NM TGTVAR_TYPE IS_PK
               OLDVAL_NUM OLDVAL_CHAR
               NEWVAL_NUM NEWVAL_CHAR;
@@ -14660,10 +9329,6 @@ proc sort;
   by &key;
 run;
 
-/**
-  * Prepare raw APPEND table
-  * Records are in the NEWVAL_xxx columns
-  */
 proc sort data=&auditlibds(where=(move_type='A') keep=&keepvars)
     out=&ds1a(drop=move_type);
   by KEY_HASH TGTVAR_NM;
@@ -14693,10 +9358,6 @@ proc sort;
   by &key;
 run;
 
-/**
-  * Prepare raw MODIFY table
-  * Keep only primary key - will add modified values later
-  */
 proc sort data=&auditlibds(
       where=(move_type='M' and is_pk=1) keep=&keepvars
     ) out=&ds1m(drop=move_type);
@@ -14726,12 +9387,6 @@ proc sort;
   by &key;
 run;
 
-/**
-  * Extract matching records from the base table
-  * Do this in one join for efficiency.
-  * At a later date, this should be optimised for large database tables by using
-  * passthrough and a temporary table.
-  */
 data &pks;
   if 0 then set &baselibds;
   set &outadd &outmod &outdel;
@@ -14756,10 +9411,6 @@ create table &base as
   from &baselibds a, &pks b
   where &keyjoin;
 
-/**
-  * delete check
-  * This is straightforward as it relates to records only
-  */
 proc sql;
 create table &delrec as
   select a.*
@@ -14786,10 +9437,6 @@ data &outdel;
   if not b;
 run;
 
-/**
-  * add check
-  * Problems - where record already exists, or base table has columns missing
-  */
 %let missvars=%mf_wordsinstr1butnotstr2(
   Str1=%upcase(%mf_getvarlist(&outadd)),
   Str2=%upcase(%mf_getvarlist(&baselibds))
@@ -14839,10 +9486,6 @@ run;
   run;
 %end;
 
-/**
-  * mod check
-  * Problems - where record does not exist or baseds has modified cols missing
-  */
 proc sql noprint;
 select distinct tgtvar_nm into: missvars separated by ' '
   from &auditlibds
@@ -14948,80 +9591,6 @@ select distinct tgtvar_nm into: missvars separated by ' '
   %put _local_;
 %end;
 %mend mp_stackdiffs;
-/** @endcond */
-/**
-  @file
-  @brief Converts deletes/changes/appends into a single audit table.
-  @details When tracking changes to data over time, it can be helpful to have
-    a single base table to track ALL modifications - enabling audit trail,
-    data recovery, and change re-application.  This macro is one of many
-    data management utilities used in [Data Controller for SAS](
-    https:datacontroller.io) - a comprehensive data ingestion solution, which
-    works on any SAS platform (Viya, SAS 9, Foundation).
-
-    NOTE - this macro does not validate the inputs. It is assumed that the
-    datasets containing the new / changed / deleted rows are CORRECT, contain
-    no additional (or missing columns), and that the originals dataset contains
-    all relevant base records (and no additionals).
-
-    Usage:
-
-        data work.orig work.deleted work.changed work.appended;
-          set sashelp.class;
-          if _n_=1 then do;
-            output work.orig work.deleted;
-          end;
-          else if _n_=2 then do;
-            output work.orig;
-            age=99;
-            output work.changed;
-          end;
-          else do;
-            name='Newbie';
-            output work.appended;
-            stop;
-          end;
-        run;
-
-        %mp_storediffs(sashelp.class,work.orig,NAME
-          ,delds=work.deleted
-          ,modds=work.changed
-          ,appds=work.appended
-          ,outds=work.final
-          ,mdebug=1
-        )
-
-  @param [in] libds Target table against which the changes were applied
-  @param [in] origds Dataset with original (unchanged) records.  Can be empty if
-    only appending.
-  @param [in] key Space seperated list of key variables
-  @param [in] delds= (0) Dataset with deleted records
-  @param [in] appds= (0) Dataset with appended records
-  @param [in] modds= (0) Dataset with modified records
-  @param [out] outds= (work.mp_storediffs) Output table containing stored data.
-    DDL as follows:  %mddl_dc_difftable()
-
-  @param [in] processed_dttm= (0) Provide a datetime constant in relation to
-    the actual load time.  If not provided, current timestamp is used.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
-  @param [out] loadref= (0) Provide a unique key to reference the load,
-    otherwise a UUID will be generated.
-
-  <h4> SAS Macros </h4>
-  @li mf_getquotedstr.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarlist.sas
-
-  <h4> Related Macros </h4>
-  @li mp_stackdiffs.sas
-  @li mp_storediffs.test.sas
-  @li mp_stripdiffs.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-/** @cond */
-
 %macro mp_storediffs(libds
   ,origds
   ,key
@@ -15178,43 +9747,6 @@ create table &outds as
 %end;
 
 %mend mp_storediffs;
-/** @endcond */
-/**
-  @file
-  @brief Capture session start / finish times and request details
-  @details For details, see
-  https://rawsas.com/event-logging-of-stored-process-server-sessions.
-    Requires a base table in the following structure (name can be changed):
-
-    proc sql;
-    create table &libds(
-      request_dttm num not null format=datetime.
-      ,status_cd char(4) not null
-      ,_metaperson varchar(100) not null
-      ,_program varchar(500)
-      ,sysuserid varchar(50)
-      ,sysjobid varchar(12)
-      ,_sessionid varchar(50)
-    );
-
-    Called via STP init / term events (configurable in SMC) as follows:
-
-    %mp_stprequests(status_cd=INIT, libds=YOURLIB.DATASET )
-
-
-  @param [in] status_cd= Use INIT for INIT and TERM for TERM events
-  @param [in] libds= (somelib.stp_requests) Location of base table
-    (library.dataset).  To minimise risk of table locks, we HIGHLY recommend
-    using a database (NOT a SAS dataset).
-    THE LIBRARY SHOULD BE ASSIGNED ALREADY - eg in autoexec or earlier in the
-    init program proper.
-
-  @version 9.2
-  @author Allan Bowe
-  @source https://github.com/sasjs/core
-
-**/
-
 %macro mp_stprequests(status_cd= /* $4 eg INIT or TERM */
       ,libds=somelib.stp_requests /* base table location  */
 )/*/STORE SOURCE*/;
@@ -15261,47 +9793,6 @@ create table &outds as
 
   options &etls_syntaxcheck;
 %mend mp_stprequests;
-/**
-  @file
-  @brief Streams a file to _webout according to content type
-  @details Will set headers using appropriate functions per the server type
-  (Viya, EBI, [SASjs Server](https://github.com/sasjs/server)) and stream
-  content using mp_binarycopy().
-
-  Usage:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %mp_streamfile(contenttype=csv,inloc=/some/where.txt,outname=myfile.txt)
-
-  @param [in] contenttype= (TEXT) Supported:
-    @li CSV
-    @li EXCEL
-    @li MARKDOWN
-    @li PDF
-    @li TEXT
-    @li ZIP
-    Feel free to submit PRs to support more mime types!  The official list is
-    here:  https://www.iana.org/assignments/media-types/media-types.xhtml
-  @param [in] inloc= /path/to/file.ext to be sent
-  @param [in] inref= (0) Fileref of file to be sent (if provided, overrides
-    `inloc`)
-  @param [in] iftrue= (1=1) Provide a condition under which to execute.
-  @param [out] outname= the name of the file, as downloaded by the browser
-  @param [out] outref= (_webout) The destination where the file should be
-    streamed.
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mfs_httpheader.sas
-  @li mp_binarycopy.sas
-
-  @author Allan Bowe
-
-**/
-
 %macro mp_streamfile(
   contenttype=TEXT
   ,inloc=
@@ -15317,10 +9808,6 @@ create table &outds as
 %let outref=%upcase(&outref);
 %local platform; %let platform=%mf_getplatform();
 
-/**
-  * check engine type to avoid the below err message:
-  * > Function is only valid for filerefs using the CACHE access method.
-  */
 %local streamweb;
 %let streamweb=0;
 data _null_;
@@ -15492,57 +9979,6 @@ run;
 %end;
 
 %mend mp_streamfile;
-/**
-  @file
-  @brief Generates a stage dataset to revert diffs tracked in an audit table
-  @details A big benefit of tracking data changes in an audit table is that
-    those changes can be subsequently reverted if necessary!
-
-    This macro prepares a staging dataset containing those differences - eg for:
-
-    @li deleted rows - these are re-inserted
-    @li changed rows - differences are reverted
-    @li added rows - marked with `_____DELETE__THIS__RECORD_____="YES"`
-
-    These changes are NOT applied to the base table - a staging dataset is
-    simply prepared for an ETL process to action.  In Data Controller, this
-    dataset is used directly as an input to the APPROVE process (so that the
-    reversion diffs can be reviewed prior to being applied).
-
-
-  @param [in] libds Base library.dataset (will not be modified).  The library
-    must be assigned.
-  @param [in] loadref Unique identifier for the version to be reverted.  This
-    change, plus ALL SUBSEQUENT CHANGES, will be reverted in the output table.
-  @param [in] difftable The dataset containing the diffs.  Definition available
-    in mddl_dc_difftable.sas
-  @param [in] filtervar= (0) If provided, the contents of this macro variable
-    will be applied as an additional filter against &libds
-  @param [out] outds= (work.mp_stripdiffs) Output table containing the diffs.
-    Has the same format as the base datset, plus a
-    `_____DELETE__THIS__RECORD_____` variable.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mf_getvarlist.sas
-  @li mf_islibds.sas
-  @li mf_wordsinstr1butnotstr2.sas
-  @li mp_abort.sas
-  @li mp_ds2squeeze.sas
-
-  <h4> Related Macros </h4>
-  @li mddl_dc_difftable.sas
-  @li mp_stackdiffs.sas
-  @li mp_storediffs.sas
-  @li mp_stripdiffs.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-**/
-/** @cond */
-
 %macro mp_stripdiffs(libds
   ,loadref
   ,difftable
@@ -15760,30 +10196,6 @@ run;
 %end;
 
 %mend mp_stripdiffs;
-/** @endcond */
-/**
-  @file
-  @brief Runs arbitrary code for a specified amount of time
-  @details Executes a series of procs and data steps to enable performance
-  testing of arbitrary jobs.
-
-      %mp_testjob(
-        duration=60*5
-      )
-
-  @param [in] duration= (30) The time in seconds which the job should run for.
-    Actual time may vary, as the check is done in between steps.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
-  @li mf_mkdir.sas
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mp_testjob(duration=30
 )/*/STORE SOURCE*/;
 %local lib dir ds1 ds2 ds3 start_tm i;
@@ -15853,32 +10265,6 @@ libname &lib clear;
 
 
 %mend mp_testjob;
-/**
-  @file mp_testwritespeedlibrary.sas
-  @brief Tests the write speed of a new table in a SAS library
-  @details Will create a new table of a certain size in an
-  existing SAS library.  The table will have one column,
-  and will be subsequently deleted.
-
-      %mp_testwritespeedlibrary(
-        lib=work
-        ,size=0.5
-        ,outds=work.results
-      )
-
-  @param [in] lib= (WORK) The library in which to create the table
-  @param [in] size= (0.1) The size in GB of the table to create
-  @param [out] outds= (WORK.RESULTS) The output dataset to be created.
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mf_existds.sas
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mp_testwritespeedlibrary(lib=WORK
   ,outds=work.results
   ,size=0.1
@@ -15917,40 +10303,6 @@ data &outds;
 run;
 
 %mend mp_testwritespeedlibrary;
-/**
-  @file
-  @brief Recursively scans a directory tree to get all subfolders and content
-  @details
-  Usage:
-
-      %mp_tree(dir=/tmp, outds=work.tree)
-
-  Credits:
-
-  Roger Deangelis:
-https://communities.sas.com/t5/SAS-Programming/listing-all-files-within-a-directory-and-subdirectories/m-p/332616/highlight/true#M74887
-
-  Tom:
-https://communities.sas.com/t5/SAS-Programming/listing-all-files-of-all-types-from-all-subdirectories/m-p/334113/highlight/true#M75419
-
-
-  @param [in] dir= (/tmp) Directory to be scanned
-  @param [out] outds= (work.mp_tree) Dataset to create
-
-  @returns outds contains the following variables:
-
-    - `dir`: a flag (1/0) to say whether it is a directory or not.  This is not
-      reliable - folders that you do not have permission to open will be flagged
-      as directories.
-    - `ext`: file extension
-    - `filename`: file name
-    - `dirname`: directory name
-    - `fullpath`: directory + file name
-
-  @version 9.2
-  @sasjslint {"maxLineLength": 135}
-**/
-
 %macro mp_tree(dir=/tmp
   ,outds=work.mp_tree
 )/*/STORE SOURCE*/;
@@ -15989,39 +10341,6 @@ data &outds ;
 run;
 
 %mend mp_tree;
-/**
-  @file mp_unzip.sas
-  @brief Unzips a zip file
-  @details Opens the zip file and copies all the contents to another directory.
-  It is not possible to retain permissions / timestamps, also the BOF marker
-  is lost so it cannot extract binary files.
-
-  Usage:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %mp_unzip(ziploc="/some/file.zip",outdir=/some/folder)
-
-  More info:
-  https://blogs.sas.com/content/sasdummy/2015/05/11/using-filename-zip-to-unzip-and-read-data-files-in-sas/
-
-  @param [in] ziploc= Fileref or quoted full path, eg: "/path/to/file.zip"
-  @param [out] outdir= (%sysfunc(pathname(work))) Directory in which to write
-    the outputs (created if needed)
-
-  <h4> SAS Macros </h4>
-  @li mf_mkdir.sas
-  @li mf_getuniquefileref.sas
-
-  @version 9.4
-  @author Allan Bowe
-  @source https://github.com/sasjs/core
-
-  @sasjslint {"maxLineLength": 107}
-**/
-
 %macro mp_unzip(
   ziploc=
   ,outdir=%sysfunc(pathname(work))
@@ -16080,42 +10399,6 @@ run;
 filename &f2 clear;
 
 %mend mp_unzip;
-/**
-  @file mp_updatevarlength.sas
-  @brief Change the length of a variable
-  @details The library is assumed to be assigned.  Simple character updates
-  currently supported, numerics are more complicated and will follow.
-
-        data example;
-          a='1';
-          b='12';
-          c='123';
-        run;
-        %mp_updatevarlength(example,a,3)
-        %mp_updatevarlength(example,c,1)
-        proc sql;
-        describe table example;
-
-  @param [in] libds the library.dataset to be modified
-  @param [in] var The variable to modify
-  @param [in] len The new length to apply
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-  @li mp_abort.sas
-  @li mf_existvar.sas
-  @li mf_getvarlen.sas
-  @li mf_getvartype.sas
-  @li mf_nobs.sas
-  @li mp_createconstraints.sas
-  @li mp_getconstraints.sas
-  @li mp_deleteconstraints.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mp_updatevarlength(libds,var,len
 )/*/STORE SOURCE*/;
 
@@ -16173,58 +10456,6 @@ alter table &libds modify &var char(&len);
 %mp_createconstraints(inds=&dsconst,outds=&dsconst._addd,execute=YES)
 
 %mend mp_updatevarlength;
-/**
-  @file
-  @brief Used to validate values in a data step
-  @details Useful when sanitising inputs, to ensure that they arrive with a
-  certain pattern.
-  Usage:
-
-      data test;
-        infile datalines4 dsd;
-        input;
-        libds=_infile_;
-        %mp_validatecol(libds,LIBDS,is_libds)
-      datalines4;
-      some.libname
-      !lib.blah
-      %abort
-      definite.ok
-      not.ok!
-      nineletrs._
-      ;;;;
-      run;
-
-  For more examples, see mp_validatecol.test.sas
-
-  Tip - when contributing, use https://regex101.com to test the regex validity!
-
-  @param [in] incol The column to be validated
-  @param [in] rule The rule to apply.  ISLIB, ISNAME, LIBDS and FORMAT
-    match the entire value after trimming trailing SAS blanks; a trailing
-    newline is rejected. Current rules:
-    @li ISINT - checks if the variable is an integer
-    @li ISLIB - checks if the value is a valid libref (NOT whether it exists)
-    @li ISNAME - checks if the value is a valid SAS NAME (V7 rules - up to 32
-      chars, starting with a letter or underscore, followed by letters,
-      numbers or underscores)
-    @li ISNUM - checks if the variable is numeric
-    @li LIBDS - checks LIBREF.DATASET syntax
-    @li FORMAT - checks if the provided format is syntactically valid
-    @li ISPATH - checks that the value is an absolute path this platform would
-      accept.  Shape only - whether the path exists is a different question
-      (mf_isdir / fileexist)
-  @param [out] outcol The variable to create, with the results of the match
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-
-  <h4> Related Macros </h4>
-  @li mp_validatecol.test.sas
-
-  @version 9.3
-**/
-
 %macro mp_validatecol(incol,rule,outcol);
 
 /* tempcol is given a unique name with every invocation */
@@ -16338,27 +10569,6 @@ alter table &libds modify &var char(&len);
 %end;
 
 %mend mp_validatecol;
-/**
-  @file
-  @brief Wait until a file arrives before continuing execution
-  @details Loops with a `sleep()` command until a file arrives or the max wait
-  period expires.
-
-  Example: Wait 3 minutes OR for /tmp/flag.txt to appear
-
-    %mp_wait4file(/tmp/flag.txt , maxwait=60*3)
-
-  @param [in] file The file to wait for.  Must be provided.
-  @param [in] maxwait= (0) Number of seconds to wait.  If set to zero, will
-    loop indefinitely (to a maximum of 46 days, per SAS [documentation](
-    https://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a001418809.htm
-    )).  Otherwise, execution will proceed upon sleep expiry.
-  @param [in] interval= (1) The wait period between sleeps, in seconds
-
-
-  @sasjslint {"maxLineLength": 100}
-**/
-
 %macro mp_wait4file(file, maxwait=0, interval=1);
 
 %if %length(&file)=0 %then %do;
@@ -16375,38 +10585,6 @@ data _null_;
 run;
 
 %mend mp_wait4file;
-/**
-  @file
-  @brief Fix the `_WEBIN` variables provided to SAS web services
-  @details When uploading files to SAS Stored Processes or Viya Jobs a number
-  of global macro variables are automatically created - however there are some
-  differences in behaviour both between SAS 9 and Viya, and also between a
-  single file upload and a multi-file upload.
-
-  This macro "straightens" up the global macro variables to make it easier /
-  simpler to write code that works in both environments and with a variable
-  number of file inputs.
-
-  After running this macro, the following global variables will *always* exist:
-  @li `_WEBIN_FILE_COUNT`
-  @li `_WEBIN_FILENAME1`
-  @li `_WEBIN_FILEREF1`
-  @li `_WEBIN_NAME1`
-
-  Usage:
-
-      %mp_webin()
-
-  This was created as a macro procedure (over a macro function) as it will also
-  use the filename statement in Viya environments (where `_webin_fileuri` is
-  provided).
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-
-**/
-
 %macro mp_webin();
 
 /* prepare global variables */
@@ -16434,43 +10612,6 @@ run;
 
 
 %mend mp_webin;
-/**
-  @file
-  @brief Creates a zip file
-  @details For DIRECTORY usage, will ignore subfolders. For DATASET usage,
-  provide a column that contains the full file path to each file to be zipped.
-
-      %mp_zip(in=myzips,type=directory,outname=myDir)
-      %mp_zip(in=/my/file/path.txt,type=FILE,outname=myFile)
-      %mp_zip(in=SOMEDS,incol=FPATH,type=DATASET,outname=myFile)
-
-  If you are sending zipped output to the _webout destination as part of an STP
-  be sure that _debug is not set (else the SPWA will send non zipped content
-  as well).
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquename.sas
-  @li mp_dirlist.sas
-
-  @param [in] in= unquoted filepath, dataset of files or directory to zip
-  @param [in] type= (FILE) Valid values:
-    @li FILE - /full/path/and/filename.extension to a particular file
-    @li DATASET - a dataset containing a list of files to zip (see `incol`)
-    @li DIRECTORY - a directory to zip
-  @param [out] outname= (FILE) Output file to create, _without_ .zip extension
-  @param [out] outpath= (%sysfunc(pathname(WORK))) Parent folder for zip file
-  @param [in] incol= () If DATASET input, say which column contains the filepath
-
-  <h4> Related Macros </h4>
-  @li mp_unzip.sas
-  @li mp_zip.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-  @source https://github.com/sasjs/core
-
-**/
-
 %macro mp_zip(
   in=
   ,type=FILE
@@ -16522,27 +10663,6 @@ ods package publish archive properties
 ods package close;
 
 %mend mp_zip;
-/**
-  @file
-  @brief DDL for assertion results
-  @details Creates an empty table with the column names, types and lengths
-  used for assertion results. The table must not already exist.
-  The mp_assert macros use this DDL for their result rows.
-
-  Example:
-
-      %mddl_assert(work.assertions)
-
-  @param [in] libds Required table to create
-
-  <h4> Related Macros </h4>
-  @li mp_assert.sas
-  @li mp_assertmodel.sas
-
-  @version 9.4
-  @author sasjs@4gl.io
-**/
-
 %macro mddl_assert(libds);
   %if %sysevalf(%superq(libds)=,boolean) %then %do;
     %put %str(ERR)OR: MDDL_ASSERT requires a table name.;
@@ -16555,15 +10675,6 @@ ods package close;
       test_comments char(256) );
   quit;
 %mend mddl_assert;
-/**
-  @file
-  @brief Difftable DDL
-  @details Used to store changes to tables.  Used by mp_storediffs.sas
-      and mp_stackdiffs.sas
-
-**/
-
-
 %macro mddl_dc_difftable(libds=WORK.DIFFTABLE);
 
   proc sql;
@@ -16599,15 +10710,6 @@ ods package close;
   quit;
 
 %mend mddl_dc_difftable;
-/**
-  @file
-  @brief Filtertable DDL
-  @details For storing detailed filter values.  Used by
-      mp_filterstore.sas.
-
-**/
-
-
 %macro mddl_dc_filterdetail(libds=WORK.FILTER_DETAIL);
 
 %local nn lib;
@@ -16639,15 +10741,6 @@ ods package close;
   quit;
 
 %mend mddl_dc_filterdetail;
-/**
-  @file
-  @brief Filtersummary DDL
-  @details For storing summary filter values.  Used by
-      mp_filterstore.sas.
-
-**/
-
-
 %macro mddl_dc_filtersummary(libds=WORK.FILTER_SUMMARY);
 
 %local nn lib;
@@ -16674,15 +10767,6 @@ ods package close;
   quit;
 
 %mend mddl_dc_filtersummary;
-/**
-  @file
-  @brief Locktable DDL
-  @details For "locking" tables prior to multipass loads. Used by
-      mp_lockanytable.sas
-
-**/
-
-
 %macro mddl_dc_locktable(libds=WORK.LOCKTABLE);
 
 %local nn lib;
@@ -16715,15 +10799,6 @@ ods package close;
   quit;
 
 %mend mddl_dc_locktable;
-/**
-  @file
-  @brief Maxkeytable DDL
-  @details For storing the maximum retained key information.  Used
-      by mp_retainedkey.sas
-
-**/
-
-
 %macro mddl_dc_maxkeytable(libds=WORK.MAXKEYTABLE);
 
   proc sql;
@@ -16748,27 +10823,6 @@ ods package close;
   quit;
 
 %mend mddl_dc_maxkeytable;
-/**
-  @file
-  @brief DDL for the derived variables control table
-  @details Creates the table read by mp_derivedvars.sas.  One row defines one
-  derived variable for one target table.
-
-  Usage:
-
-      %mddl_derivedvars(libds=perm.derived_vars)
-
-  <h4> Related Macros </h4>
-  @li mp_derivedvars.sas
-
-  @param [in] libds= (work.derived_vars) The table to create.  The libref must
-    be assigned, and the table must not already exist.
-
-  @version 5.6
-  @author 4GL Apps Ltd
-
-**/
-
 %macro mddl_derivedvars(libds=work.derived_vars);
 
   %local lib;
@@ -16799,25 +10853,6 @@ ods package close;
   quit;
 
 %mend mddl_derivedvars;
-/**
-  @file
-  @brief DDL for the fixed directory listing columns
-  @details Creates an empty table with the names, types and lengths used by
-  mp_dirlist. The table must not already exist.
-
-  Example:
-
-      %mddl_dirlist(work.dirlist_schema)
-
-  @param [in] libds Required table to create
-
-  <h4> Related Macros </h4>
-  @li mp_dirlist.sas
-
-  @version 9.2
-  @author sasjs@4gl.io
-**/
-
 %macro mddl_dirlist(libds);
   %if %sysevalf(%superq(libds)=,boolean) %then %do;
     %put %str(ERR)OR: MDDL_DIRLIST requires a table name.;
@@ -16831,28 +10866,6 @@ ods package close;
       msg char(200), level num );
   quit;
 %mend mddl_dirlist;
-/**
-  @file
-  @brief DDL for the shared group model
-  @details Creates an empty table with the names, types and lengths returned by
-  the group listing macros. The table must not already exist.
-
-  Example:
-
-      %mddl_getgroups(work.group_schema)
-
-  @param [in] libds Required table to create
-
-  <h4> Related Macros </h4>
-  @li mm_getgroups.sas
-  @li ms_getgroups.sas
-  @li mv_getgroups.sas
-  @li mx_getgroups.sas
-
-  @version 9.2
-  @author sasjs@4gl.io
-**/
-
 %macro mddl_getgroups(libds);
   %if %sysevalf(%superq(libds)=,boolean) %then %do;
     %put %str(ERR)OR: MDDL_GETGROUPS requires a table name.;
@@ -16865,33 +10878,6 @@ ods package close;
       groupdesc char(256) );
   quit;
 %mend mddl_getgroups;
-/**
-  @file
-  @brief The CNTLOUT table generated by proc format
-  @details The actual CNTLOUT table may have varying variable lengths,
-  depending on the data values, therefore the max possible lengths
-  (given various practical restrictions) are described here to enable
-  consistency when dealing with format data.
-
-  The HLO variable may have a number of values, documented here due to the
-  256 char label description length limit:
-
-    F=Standard format/informat.
-    H=Range ending value is HIGH.
-    I=Numeric informat.
-    J=Justification for an informat.
-    L=Range starting value is LOW.
-    M=MultiLabel.
-    N=Format or informat has no ranges, including no OTHER= range.
-    O=Range is OTHER.
-    R=ROUND option is in effect.
-    S=Specifies that NOTSORTED is in effect.
-    U=Specifies that the UPCASE option for an informat be used.
-
-
-**/
-
-
 %macro mddl_sas_cntlout(libds=WORK.CNTLOUT);
 
   proc sql;
@@ -16941,34 +10927,6 @@ ods package close;
   quit;
 
 %mend mddl_sas_cntlout;
-/**
-  @file mm_adduser2group.sas
-  @brief Adds a user to a group
-  @details Adds a user to a metadata group.  The macro first checks whether the
-  user is in that group, and if not, the user is added.
-
-  Note that the macro does not check inherited group memberships - it looks at
-    direct members only.
-
-  Usage:
-
-      %mm_adduser2group(user=sasdemo
-        ,group=someGroup)
-
-
-  @param [in] user= the user name (not displayname)
-  @param [in] group= the group to which to add the user
-  @param [in] mdebug= (0) set to 1 to show debug info in log
-
-  <h4> Related Files </h4>
-  @li ms_adduser2group.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 101}
-**/
-
 %macro mm_adduser2group(user=
   ,group=
   ,mdebug=0
@@ -17044,40 +11002,6 @@ run;
 filename __us2grp clear;
 
 %mend mm_adduser2group;
-/**
-  @file
-  @brief Assigns library directly using details from metadata
-  @details Queries metadata to get the libname definition then allocates the
-    library directly (ie, not using the META engine).
-  usage:
-
-      %mm_assignDirectLib(MyLib);
-      data x; set mylib.sometable; run;
-
-      %mm_assignDirectLib(MyDB,open_passthrough=MyAlias);
-      create table MyTable as
-        select * from connection to MyAlias( select * from DBTable);
-      disconnect from MyAlias;
-      quit;
-
-  <h4> SAS Macros </h4>
-  @li mf_getengine.sas
-
-  @param [in] libref the libref (not name) of the metadata library
-  @param [in] open_passthrough= () Provide an alias to produce the CONNECT TO
-    statement for the relevant external database
-  @param [in] sql_options= () Add any options to add to proc sql statement,
-    eg outobs= (only valid for pass through)
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-  @param [in] mAbort= (0) set to 1 to call %mp_abort().
-
-  @returns libname statement
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_assigndirectlib(
     libref
     ,open_passthrough=
@@ -17562,33 +11486,6 @@ run;
 %end;
 
 %mend mm_assigndirectlib;
-/**
-  @file
-  @brief Assigns a meta engine library using LIBREF
-  @details Queries metadata to get the library NAME which can then be used in
-    a libname statement with the meta engine.
-
-  usage:
-
-      %macro mp_abort(iftrue,mac,msg);%put &=msg;%mend;
-
-      %mm_assignlib(SOMEREF)
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-
-  @param [in] libref The libref (not name) of the metadata library
-  @param [in] mAbort= (HARD) If not assigned, HARD will call %mp_abort(), SOFT
-    will silently return
-
-  @returns libname statement
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"noBannedStrings": false}
-**/
-
 %macro mm_assignlib(
     libref
     ,mAbort=HARD
@@ -17606,11 +11503,6 @@ run;
       if libname("&libref",,'meta',cats('liburi="',liburi,'";')) ne 0 then do;
         putlog "&libref could not be assigned";
         putlog liburi=;
-        /**
-          * Fetch the system message for display in the abort modal.  This is
-          * not always helpful though.  One example, previously received:
-          * NOTE: Libref XX refers to the same library metadata as libref XX.
-          */
         msg=sysmsg();
         if msg=:'ERROR: Libref SAVE is not assigned.' then do;
           msg=catx(" ",
@@ -17660,52 +11552,6 @@ run;
 )
 
 %mend mm_assignlib;
-/**
-  @file
-  @brief Create an Application object in a metadata folder
-  @details Application objects are useful for storing properties in metadata.
-    This macro is idempotent - it will not create an object with the same name
-    in the same location, twice.
-
-  usage:
-
-      %mm_createapplication(tree=/User Folders/sasdemo
-        ,name=MyApp
-        ,classidentifier=myAppSeries
-        ,params= name1=value1&#x0a;name2=value2&#x0a;emptyvalue=
-      )
-
-  @note application components do not get deleted when removing the container
-  folder!  be sure you have the administrative priviliges to remove this kind of
-  metadata from the SMC plugin (or be ready to do to so programmatically).
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_verifymacvars.sas
-
-  @param [in] tree= The metadata folder uri, or the metadata path, in which to
-    create the object.  This must exist.
-  @param [in] name= Application object name.  Avoid spaces.
-  @param [in] ClassIdentifier=
-    The class of applications to which this app belongs
-  @param [in] params=
-    name=value pairs which will become public properties of the
-    application object. These are delimited using &#x0a; (newline character)
-
-  @param [in] desc= Application description (optional).
-    Avoid ampersands as these
-    are illegal characters (unless they are escapted- eg &amp;)
-  @param [in] version= version number of application
-  @param [in] frefin= fileref to use (enables change if there is a conflict).
-    The filerefs are left open, to enable inspection after running the
-    macro (or importing into an xmlmap if needed).
-  @param [out] frefout= fileref to use (enables change if there is a conflict)
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @author Allan Bowe
-
-**/
-
 %macro mm_createapplication(
     tree=/User Folders/sasdemo
     ,name=myApp
@@ -17729,10 +11575,6 @@ run;
   ,msg=%str(Empty inputs: tree name)
 )
 
-/**
-  * check tree exists
-  */
-
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -17746,9 +11588,6 @@ run;
   ,msg=Tree &tree does not exist!
 )
 
-/**
-  * Check object does not exist already
-  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree/&name","Application",type,uri);
@@ -17762,9 +11601,6 @@ run;
   ,msg=Application &name already exists in &tree!
 )
 
-/**
-  * Now we can create the application
-  */
 filename &frefin temp;
 
 /* write header XML */
@@ -17819,44 +11655,6 @@ run;
 %else %put NOTE: Application (&name) successfully created in (&tree)!;
 
 %mend mm_createapplication;
-/**
-  @file
-  @brief Create an empty dataset from a metadata definition
-  @details This macro was built to support viewing empty tables in
-  https://datacontroller.io
-
-  The table can be retrieved using LIBRARY.DATASET reference, or directly
-  using the metadata URI.
-
-  The dataset is written to the WORK library.
-
-  Usage:
-
-      %mm_createdataset(libds=metlib.some_dataset)
-
-  or
-
-      %mm_createdataset(tableuri=G5X8AFW1.BE00015Y)
-
-  <h4> SAS Macros </h4>
-  @li mm_getlibs.sas
-  @li mm_gettables.sas
-  @li mm_getcols.sas
-  @li mf_nobs.sas
-
-  @param [in] libds= library.dataset metadata source.  Note - table names in metadata
-    can be longer than 32 chars (just fyi, not an issue here)
-  @param [in] tableuri= Metadata URI of the table to be created
-  @param [out] outds= (work.mm_createdataset) The dataset to create.  The table
-    name needs to be 32 chars or less as per SAS naming rules.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  @version 9.4
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 85}
-**/
-
 %macro mm_createdataset(libds=,tableuri=,outds=work.mm_createdataset,mDebug=0);
 %local dbg errorcheck tempds1 tempds2 tempds3;
 %if &mDebug=0 %then %let dbg=*;
@@ -17912,39 +11710,6 @@ data _null_;
 run;
 
 %mend mm_createdataset;
-/**
-  @file
-  @brief Create a Document object in a metadata folder
-  @details Document objects are useful for storing properties in metadata.
-    This macro is idempotent - it will not create an object with the same name
-    in the same location, twice.
-    Note - the filerefs are left open, to enable inspection after running the
-    macro (or importing into an xmlmap if needed).
-
-  usage:
-
-      %mm_createdocument(tree=/User Folders/sasdemo
-        ,name=MyNote)
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_verifymacvars.sas
-
-
-  @param [in] tree= The metadata folder uri, or the metadata path, in which to
-    create the document.  This must exist.
-  @param [in] name= Document object name.  Avoid spaces.
-
-  @param [in] desc= Document description (optional)
-  @param [in] textrole= TextRole property (optional)
-  @param [in] frefin= fileref to use (enables change if there is a conflict)
-  @param [out] frefout= fileref to use (enables change if there is a conflict)
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @author Allan Bowe
-
-**/
-
 %macro mm_createdocument(
     tree=/User Folders/sasdemo
     ,name=myNote
@@ -17966,10 +11731,6 @@ run;
   ,msg=%str(Empty inputs: tree name)
 )
 
-/**
-  * check tree exists
-  */
-
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -17983,9 +11744,6 @@ run;
   ,msg=Tree &tree does not exist!
 )
 
-/**
-  * Check object does not exist already
-  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree/&name","Note",type,uri);
@@ -17999,9 +11757,6 @@ run;
   %return;
 %end;
 
-/**
-  * Now we can create the document
-  */
 filename &frefin temp;
 
 /* write header XML */
@@ -18040,34 +11795,6 @@ run;
 %end;
 
 %mend mm_createdocument;
-/**
-  @file
-  @brief Recursively create a metadata folder
-  @details This macro was inspired by Paul Homes who wrote an early
-    version (mkdirmd.sas) in 2010. The original is described here:
-    https://platformadmin.com/blogs/paul/2010/07/mkdirmd/
-
-    The macro will NOT create a new ROOT folder - not
-    because it can't, but more because that is generally not something
-    your administrator would like you to do!
-
-    The macro is idempotent - if you run it twice, it will only create a folder
-    once.
-
-  Usage:
-
-      %mm_createfolder(path=/some/meta/folder)
-
-  @param [in] path= Name of the folder to create.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-
-  @version 9.4
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 82}
-**/
-
 %macro mm_createfolder(path=,mDebug=0);
 %put &sysmacroname: execution started for &path;
 %local dbg errorcheck;
@@ -18202,67 +11929,6 @@ run;
 
 %put &sysmacroname: execution finished for &path;
 %mend mm_createfolder;
-/**
-  @file
-  @brief Create a SAS Library
-  @details Currently only supports BASE engine
-
-    This macro is idempotent - if you run it twice (for the same libref or
-    libname), it will only create one library.  There is a dependency on other
-    macros in this library - they should be installed as a suite (see README).
-
-  Usage:
-
-      %mm_createlibrary(
-        libname=My New Library
-        ,libref=mynewlib
-        ,libdesc=Super & <fine>
-        ,engine=BASE
-        ,tree=/User Folders/sasdemo
-        ,servercontext=SASApp
-        ,directory=/tmp/tests
-        ,mDebug=1)
-
-  <h4> SAS Macros </h4>
-  @li mf_verifymacvars.sas
-  @li mm_createfolder.sas
-  @li mp_abort.sas
-
-
-  @param [in] libname= (My New Library) Library name (as displayed to user,
-    256 chars). Duplicates are not created (case sensitive).
-  @param [in] libref= (mynewlib) Library libref (8 chars).  Duplicate
-    librefs are not created, HOWEVER- the check is not case sensitive - if
-    *libref* exists, *LIBREF* will still be created.
-    Librefs created will always be uppercased.
-  @param [in] engine= Library engine (currently only BASE supported)
-  @param [in] tree= The metadata folder uri, or the metadata path, in which to
-    create the library.
-  @param [in] servercontext= (SASApp) The SAS server against which
-    the library is registered.
-  @param [in] IsPreassigned= set to 1 if the library should be pre-assigned.
-
-  @param [in] libdesc= Library description (optional)
-  @param [in] directory= (/tmp/somelib) Required for the BASE engine.
-    The metadata directory objects are searched to find an existing
-    one with a matching physical path.
-    If more than one uri found with that path, then the first one will be used.
-    If no URI is found, a new directory object will be created.  The physical
-    path will also be created, if it doesn't exist.
-
-
-  @param [in] mDebug= set to 1 to show debug messages in the log
-  @param [in] frefin= fileref to use (enables change if there is a conflict).
-    The filerefs are left open, to enable inspection after running the
-    macro (or importing into an xmlmap if needed).
-  @param [out] frefout= fileref to use (enables change if there is a conflict)
-
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mm_createlibrary(
     libname=My New Library
     ,libref=mynewlib
@@ -18285,9 +11951,6 @@ run;
 
 %let libref=%upcase(&libref);
 
-/**
-  * Check Library does not exist already with this libname
-  */
 data _null_;
   length type uri $256;
   rc=metadata_resolve("omsobj:SASLibrary?@Name='&libname'",type,uri);
@@ -18300,9 +11963,6 @@ run;
   %return;
 %end;
 
-/**
-  * Check Library does not exist already with this libref
-  */
 data _null_;
   length type uri $256;
   rc=metadata_resolve("omsobj:SASLibrary?@Libref='&libref'",type,uri);
@@ -18316,14 +11976,8 @@ run;
 %end;
 
 
-/**
-  * Attempt to create tree
-  */
 %mm_createfolder(path=&tree)
 
-/**
-  * check tree exists
-  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -18335,9 +11989,6 @@ run;
   %return;
 %end;
 
-/**
-  * Create filerefs for proc metadata call
-  */
 filename &frefin temp;
 filename &frefout temp;
 
@@ -18349,9 +12000,6 @@ filename &frefout temp;
 )
 
 %if &engine=BASE %then %do;
-  /**
-    * Check that the ServerContext exists
-    */
   data _null_;
     length type uri $256;
     rc=metadata_resolve("omsobj:ServerContext?@Name='&ServerContext'",type,uri);
@@ -18364,9 +12012,6 @@ filename &frefout temp;
     %return;
   %end;
 
-  /**
-    * Get prototype info
-    */
   data _null_;
     length type uri str $256;
     str="omsobj:Prototype?@Name='Library.SAS.Prototype.Name.xmlKey.txt'";
@@ -18380,17 +12025,11 @@ filename &frefout temp;
     %return;
   %end;
 
-  /**
-    * Check that Physical location exists
-    */
   %if %sysfunc(fileexist(&directory))=0 %then %do;
     %put %str(ERR)OR: Physical directory (&directory) does not appear to exist!;
     %return;
   %end;
 
-  /**
-    * Check that Directory Object exists in metadata
-    */
   data _null_;
     length type uri $256;
     rc=metadata_resolve("omsobj:Directory?@DirectoryRole='LibraryPath'"
@@ -18437,17 +12076,11 @@ filename &frefout temp;
     %else %put NOTE: Directory (&directoryuri) successfully created!;
   %end;
 
-  /**
-    *  check SAS version
-    */
   %if %sysevalf(&sysver lt 9.3) %then %do;
     %put %str(WARN)ING: Version 9.3 or later required;
     %return;
   %end;
 
-  /**
-    * Prepare the XML and create the library
-    */
   data _null_;
     file &frefin;
     treeuri=quote(symget('treeuri'));
@@ -18520,113 +12153,12 @@ filename &frefout temp;
 %end;
 
 
-/**
-  * Wrap up
-  */
 %if &mdebug ne 1 %then %do;
   filename &frefin clear;
   filename &frefout clear;
 %end;
 
 %mend mm_createlibrary;
-/**
-  @file
-  @brief Create a type 1 Stored Process (9.2 compatible)
-  @details This macro creates a Type 1 stored process, and also the necessary
-    PromptGroup / File / TextStore objects.  It requires the location (or uri)
-    for the App Server / Directory / Folder (Tree) objects.
-    To upgrade this macro to work with type 2 (which can embed SAS code
-    and is compabitible with SAS from 9.3 onwards) then the UsageVersion should
-    change to 2000000 and the TextStore object updated.  The ComputeServer
-    reference will also be to ServerContext rather than LogicalServer.
-
-    This macro is idempotent - if you run it twice, it will only create an STP
-    once.
-
-  Usage (type 1 STP):
-
-      %mm_createstp(stpname=MyNewSTP
-        ,filename=mySpecialProgram.sas
-        ,directory=SASEnvironment/SASCode/STPs
-        ,tree=/User Folders/sasdemo
-        ,outds=work.uris)
-
-  If you wish to remove the new STP you can do so by running:
-
-      data _null_;
-        set work.uris;
-        rc1 = METADATA_DELOBJ(texturi);
-        rc2 = METADATA_DELOBJ(prompturi);
-        rc3 = METADATA_DELOBJ(fileuri);
-        rc4 = METADATA_DELOBJ(stpuri);
-        putlog (_all_)(=);
-      run;
-
-  Usage (type 2 STP):
-
-      %mm_createstp(stpname=MyNewType2STP
-        ,filename=mySpecialProgram.sas
-        ,directory=SASEnvironment/SASCode/STPs
-        ,tree=/User Folders/sasdemo
-        ,Server=SASApp
-        ,stptype=2)
-
-  @param [in] stpname= (SASjs Default STP) Stored Process name.
-    Avoid spaces - testing has shown that
-    the check to avoid creating multiple STPs in the same folder with the same
-    name does not work when the name contains spaces.
-  @param [in] stpdesc= Stored Process description (optional)
-  @param [in] filename= the name of the .sas program to run
-  @param [in] directory= (SASEnvironment/sascode)
-    The directory uri or the actual path to the sas program (no trailing slash).
-    If more than uri is found with that path, then the first one will be used.
-  @param [in] tree= The metadata folder uri, or the metadata path, in which to
-    create the STP.
-  @param [in] server= (SASApp) The server which will run the STP.
-    Server name or uri is fine.
-  @param [out] outds= (work.mm_createstp)
-    The two level name of the output dataset.  Will contain all the meta uris.
-  @param [in] mDebug= set to 1 to show debug messages in the log
-  @param [in] stptype= Default is 1 (STP code saved on filesystem).  Set to 2 if
-    source code is to be saved in metadata (9.3 and above feature).
-  @param [in] minify= set to YES to strip comments / blank lines etc
-  @param [in] frefin= (mm_in) fileref to use (enables change if there is
-    a conflict).
-    The filerefs are left open, to enable inspection after running the
-    macro (or importing into an xmlmap if needed).
-  @param [out] frefout= (mm_out) fileref to use (enables change if there is
-    a conflict)
-  @param [in] repo= ServerContext is tied to a repo, if you are not using the
-    foundation repo then select a different one here
-  @param [in] LogicalServerType= (Sps) Server Type to use. Valid options:
-    @li Any - Uses the default server.
-    @li Sps - Stored Process Server, best choice for web app development. Runs
-      under a system account identity (eg sassrv).
-    @li Wks - Workspace Server.  Runs under the end user identity.
-
-  @returns outds  dataset containing the following columns:
-    - stpuri
-    - prompturi
-    - fileuri
-    - texturi
-
-  <h4> SAS Macros </h4>
-  @li mf_nobs.sas
-  @li mf_verifymacvars.sas
-  @li mm_getdirectories.sas
-  @li mm_updatestpsourcecode.sas
-  @li mm_getservercontexts.sas
-  @li mp_abort.sas
-  @li mp_dropmembers.sas
-
-  <h4> Related Macros </h4>
-  @li mm_createwebservice.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_createstp(
     stpname=SASjs Default STP
     ,stpdesc=This stp was created automatically by the mm_createstp macro
@@ -18670,9 +12202,6 @@ filename &frefout temp;
   ,msg=%str(Invalid value for LogicalServerType (&LogicalServerType))
 )
 
-/**
-  * check tree exists
-  */
 data _null_;
   length type uri $256;
   rc=metadata_pathobj("","&tree","Folder",type,uri);
@@ -18684,9 +12213,6 @@ run;
   %return;
 %end;
 
-/**
-  * Check STP does not exist already
-  */
 %local cmtype;
 data _null_;
   length type uri $256;
@@ -18699,9 +12225,6 @@ run;
   %return;
 %end;
 
-/**
-  * Check that the physical file exists
-  */
 %if %sysfunc(fileexist(&directory/&filename)) ne 1 %then %do;
   %put %str(WARN)ING: FILE *&directory/&filename* NOT FOUND!;
   %return;
@@ -18878,9 +12401,6 @@ run;
     %return;
   %end;
 
-  /**
-    * First, create a Hello World type 2 stored process
-    */
   filename &frefin temp;
   data _null_;
     file &frefin;
@@ -18935,9 +12455,6 @@ run;
     run;
   %end;
 
-  /**
-    * Next, add the source code
-    */
   %mm_updatestpsourcecode(stp=&tree/&stpname
     ,stpcode="&directory/&filename"
     ,mdebug=&mdebug
@@ -18950,67 +12467,6 @@ run;
 %end;
 
 %mend mm_createstp;
-/**
-  @file mm_createwebservice.sas
-  @brief Create a Web Ready Stored Process
-  @details This macro creates a Type 2 Stored Process with the mm_webout macro
-  (and dependencies) included as pre-code.
-
-Usage:
-
-    %* compile macros ;
-    filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-    %inc mc;
-
-    %* parmcards lets us write to a text file from open code ;
-    filename ft15f001 temp;
-    parmcards4;
-        %webout(FETCH)
-        %* do some sas, any inputs are now already WORK tables;
-        data example1 example2;
-          set sashelp.class;
-        run;
-        %* send data back;
-        %webout(OPEN)
-        %webout(ARR,example1) * Array format, fast, suitable for large tables ;
-        %webout(OBJ,example2) * Object format, easier to work with ;
-        %webout(CLOSE)
-    ;;;;
-    %mm_createwebservice(path=/Public/app/common,name=appInit,code=ft15f001)
-
-  For more examples of using these web services with the SASjs Adapter, see:
-  https://github.com/sasjs/adapter#readme
-
-  @param [in] path= () The full path (in SAS Metadata) where the service
-    will be created
-  @param [in] name= Stored Process name.  Avoid spaces - testing has shown that
-    the check to avoid creating multiple STPs in the same folder with the same
-    name does not work when the name contains spaces.
-  @param [in] desc= The description of the service (optional)
-  @param [in] precode= () Space separated list of filerefs, pointing to the
-    code that needs to be attached to the beginning of the service (optional)
-  @param [in] code= (ft15f001) Space seperated fileref(s) of the actual code
-    to be added
-  @param [in] server= (SASApp) The server which will run the STP.  Server
-    name or uri is fine.
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-  @param [in] replace= (YES) select NO to avoid replacing an existing service
-    in that location
-  @param [in] adapter= (sasjs) the macro uses the sasjs adapter by default.
-    To use another adapter, add a (different) fileref here.
-
-  <h4> SAS Macros </h4>
-  @li mm_createstp.sas
-  @li mf_getuser.sas
-  @li mm_createfolder.sas
-  @li mm_deletestp.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 93}
-**/
-
 %macro mm_createwebservice(path=
     ,name=initService
     ,precode=
@@ -19037,11 +12493,6 @@ Usage:
 %if "%substr(&path,%length(&path),1)" = "/" %then
   %let path=%substr(&path,1,%length(&path)-1);
 
-/**
-  * Add webout macro
-  * These put statements are auto generated - to change the macro, change the
-  * source (mm_webout) and run `build.py`
-  */
 filename sasjs temp;
 data _null_;
   file sasjs lrecl=3000 ;
@@ -19166,13 +12617,7 @@ data _null_;
   put '  %else %if &engine=DATASTEP %then %do; ';
   put '    %datastep: ';
   put '    %if &fmt=Y %then %do; ';
-  put '      /** ';
-  put '        * Extract format definitions ';
-  put '        * First, by getting library locations from dictionary.formats ';
-  put '        * Then, by exporting the width using proc format ';
-  put '        * Cannot use maxw from sashelp.vformat as not always populated ';
-  put '        * Cannot use fmtinfo() as not supported in all flavours ';
-  put '        */ ';
+  put '      ';
   put '      %let tmpds1=%substr(fmtsum%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
   put '      %let tmpds2=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
   put '      %let tmpds3=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
@@ -19464,10 +12909,7 @@ data _null_;
   put '  /* fix encoding */ ';
   put '  OPTIONS NOBOMFILE; ';
   put ' ';
-  put '  /** ';
-  put '    * check xengine type to avoid the below err message: ';
-  put '    * > Function is only valid for filerefs using the CACHE access method. ';
-  put '    */ ';
+  put '  ';
   put '  data _null_; ';
   put '    set sashelp.vextfl(where=(fileref="_WEBOUT")); ';
   put '    if xengine=''STREAM'' then do; ';
@@ -19681,32 +13123,10 @@ run;
 %put ;%put ;%put ;
 
 %mend mm_createwebservice;
-/**
-  @file mm_deletedocument.sas
-  @brief Deletes a Document using path as reference
-  @details
-
-  Usage:
-
-    %mm_createdocument(tree=/User Folders/&sysuserid,name=MyNote)
-    %mm_deletedocument(target=/User Folders/&sysuserid/MyNote)
-
-  <h4> SAS Macros </h4>
-
-  @param [in] target= full path to the document being deleted
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mm_deletedocument(
     target=
 )/*/STORE SOURCE*/;
 
-/**
-  * Check document exist
-  */
 %local type;
 data _null_;
   length type uri $256;
@@ -19735,9 +13155,6 @@ data _null_;infile __out; input; list; run;
 filename __in clear;
 filename __out clear;
 
-/**
-  * Check deletion
-  */
 %local isgone;
 data _null_;
   length type uri $256;
@@ -19752,48 +13169,11 @@ run;
 %end;
 
 %mend mm_deletedocument;
-/**
-  @file
-  @brief Deletes a library by Name
-
-  @details  Used to delete a library.
-  Usage:
-
-      %* create a library in the home directory ;
-      %mm_createlibrary(
-        libname=My Temp Library,
-        libref=XXTEMPXX,
-        tree=/User Folders/&sysuserid,
-        directory=%sysfunc(pathname(work))
-      )
-
-      %* delete the library ;
-      %mm_deletelibrary(name=My Temp Library)
-
-  After running the above, the following will be shown in the log:
-
-  ![](https://i.imgur.com/Y4Tog24.png)
-
-  @param [in] name= () the name (not libref) of the library to be deleted
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mp_abort.sas
-
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mm_deletelibrary(
       name=
 )/*/STORE SOURCE*/;
 
 
-/**
-  * Check if library exists and get uri
-  */
 data _null_;
   length type uri $256;
   rc=metadata_resolve("omsobj:SASLibrary?@Name='&name'",type,uri);
@@ -19826,9 +13206,6 @@ data _null_;infile &fname2; input; list; run;
 filename &fname1 clear;
 filename &fname2 clear;
 
-/**
-  * Check deletion
-  */
 %local isgone;
 data _null_;
   length type uri $256;
@@ -19845,31 +13222,10 @@ run;
 %put &sysmacroname: Library &name (&liburi) was successfully deleted;
 
 %mend mm_deletelibrary;
-/**
-  @file mm_deletestp.sas
-  @brief Deletes a Stored Process using path as reference
-  @details Will only delete the metadata, not any physical files associated.
-
-  Usage:
-
-    %mm_deletestp(target=/some/meta/path/myStoredProcess)
-
-  <h4> SAS Macros </h4>
-
-  @param [in] target= full path to the STP being deleted
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mm_deletestp(
     target=
 )/*/STORE SOURCE*/;
 
-/**
-  * Check STP does exist
-  */
 %local cmtype;
 data _null_;
   length type uri $256;
@@ -19898,9 +13254,6 @@ data _null_;infile __out; input; list; run;
 filename __in clear;
 filename __out clear;
 
-/**
-  * Check deletion
-  */
 %local isgone;
 data _null_;
   length type uri $256;
@@ -19915,31 +13268,6 @@ run;
 %end;
 
 %mend mm_deletestp;
-/**
-  @file mm_getauthinfo.sas
-  @brief Extracts authentication info for each user in metadata
-  @details
-  Usage:
-
-      %mm_getauthinfo(outds=auths)
-
-
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
-  @param [out] outds= (mm_getauthinfo) The output dataset to create
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mm_getdetails.sas
-  @li mm_getobjects.sas
-
-
-  @version 9.4
-  @author Allan Bowe
-
-  @sasjslint {"noUnusedMacros": false}
-**/
-
 %macro mm_getauthinfo(outds=mm_getauthinfo
   ,mdebug=0
 )/*/STORE SOURCE*/;
@@ -20035,28 +13363,6 @@ create table &outds as
 
 
 %mend mm_getauthinfo;
-/**
-  @file
-  @brief Creates a dataset with all metadata columns for a particular table
-  @details
-
-  usage:
-
-    %mm_getcols(tableuri=A5X8AHW1.B40001S5)
-
-  @param [out] outds the dataset to create that contains the list of columns
-  @param [in] uri the uri of the table for which to return columns
-
-  @returns outds  dataset containing all columns, specifically:
-    - colname
-    - coluri
-    - coldesc
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getcols(
     tableuri=
     ,outds=work.mm_getcols
@@ -20088,24 +13394,6 @@ proc sort;
 run;
 
 %mend mm_getcols;
-/**
-  @file mm_getdetails.sas
-  @brief extracts metadata attributes and associations for a particular uri
-  @param [in] uri the metadata object for which to return
-    attributes / associations
-  @param [in] sortoptions= Enables sorting of the output datasets, for example,
-    `SORTSEQ=LINGUISTIC`
-  @param [out] outattrs= (work.attributes)
-    The dataset to create that contains the list of attributes
-  @param [out] outassocs= (work.associations)
-    The dataset to contain the list of associations
-
-  <h4> Related Files </h4>
-  @li mm_getobjects.sas
-  @li mm_gettypes.sas
-
-**/
-
 %macro mm_getdetails(uri
   ,outattrs=work.attributes
   ,outassocs=work.associations
@@ -20159,28 +13447,6 @@ proc sort &sortoptions;
 run;
 
 %mend mm_getdetails;
-/**
-  @file
-  @brief Returns a dataset with the meta directory object for a physical path
-  @details Provide a file path to get matching directory objects, or leave
-    blank to return all directories.  The Directory object is used to reference
-    a physical filepath (eg when registering a .sas program in a Stored process)
-
-  @param [in] path= Physical path for which to return a meta Directory object
-  @param [out] outds= (work.mm_getdirectories)
-    the dataset to create that contains the list of directories
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-
-  @returns outds  dataset containing the following columns:
-    - directoryuri
-    - groupname
-    - groupdesc
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getdirectories(
     path=
     ,outds=work.mm_getDirectories
@@ -20217,31 +13483,6 @@ data &outds (keep=directoryuri name directoryname directorydesc );
 run;
 
 %mend mm_getdirectories;
-/**
-  @file
-  @brief Writes the TextStore of a Document Object to an external file
-  @details If the document exists, and has a textstore object, the contents
-    of that textstore are written to an external file.
-
-  usage:
-
-      %mm_getdocument(tree=/some/meta/path
-        ,name=someDocument
-        ,outref=/some/unquoted/filename.ext
-      )
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-
-  @param [in] tree= The metadata path of the document
-  @param [in] name= Document object name.
-  @param [out] outref= full and unquoted path to the desired text file.
-    This will be overwritten if it already exists.
-
-  @author Allan Bowe
-
-**/
-
 %macro mm_getdocument(
     tree=/User Folders/sasdemo
     ,name=myNote
@@ -20254,10 +13495,6 @@ run;
 %else %let mD=%str(*);
 %&mD.put Executing &sysmacroname..sas;
 %&mD.put _local_;
-
-/**
-  * check tree exists
-  */
 
 data _null_;
   length type uri $256;
@@ -20272,9 +13509,6 @@ run;
   ,msg=Tree &tree does not exist!
 )
 
-/**
-  * Check object exists
-  */
 data _null_;
   length type docuri tsuri tsid $256 ;
   rc1=metadata_pathobj("","&tree/&name","Note",type,docuri);
@@ -20291,9 +13525,6 @@ run;
   ,msg=Document &name could not be found in &tree!
 )
 
-/**
-  * Now we can extract the textstore
-  */
 filename __getdoc temp lrecl=10000000;
 proc metadata
   in="<GetMetadata><Reposid>$METAREPOSITORY</Reposid>
@@ -20363,45 +13594,6 @@ filename __getdoc clear;
 filename __outdoc clear;
 
 %mend mm_getdocument;
-/**
-  @file
-  @brief Returns all direct child members of a particular folder
-  @details Displays the children for a particular folder, in a similar fashion
-  to the viya counterpart (mv_getfoldermembers.sas)
-
-  Usage:
-
-      %mm_getfoldermembers(root=/, outds=rootfolders)
-
-      %mm_getfoldermembers(root=/User Folders/&sysuserid, outds=usercontent)
-
-  @param [in] root= the parent folder under which to return all contents
-  @param [out] outds= the dataset to create that contains the list of
-    directories
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  <h4> Data Outputs </h4>
-
-  Example for `root=/`:
-
-  |metauri $17|metaname $256|metatype $32|
-  |---|---|---|
-  |A5XLSNXI.AA000001|Products  |Folder|
-  |A5XLSNXI.AA000002|Shared Data  |Folder|
-  |A5XLSNXI.AA000003|User Folders  |Folder|
-  |A5XLSNXI.AA000004|System  |Folder|
-  |A5XLSNXI.AA00003K|30.SASApps  |Folder|
-  |A5XLSNXI.AA00006A|Public|Folder|
-
-  <h4> SAS Macros </h4>
-  @li mm_getfoldertree.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
 %macro mm_getfoldermembers(
     root=
     ,outds=work.mm_getfoldertree
@@ -20459,29 +13651,6 @@ filename __outdoc clear;
 %end;
 
 %mend mm_getfoldermembers;
-/**
-  @file
-  @brief Returns all folders / subfolder content for a particular root
-  @details Shows all members and SubTrees recursively for a particular root.
-  Note - for big sites, this returns a lot of data!  So you may wish to reduce
-  the logging to speed up the process (see example below), OR - use mm_tree.sas
-  which uses proc metadata and is far more efficient.
-
-  Usage:
-
-      options ps=max nonotes nosource;
-      %mm_getfoldertree(root=/My/Meta/Path, outds=iwantthisdataset)
-      options notes source;
-
-  @param [in] root= the parent folder under which to return all contents
-  @param [out] outds= the dataset to create that contains the list of
-    directories
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
 %macro mm_getfoldertree(
     root=
     ,outds=work.mm_getfoldertree
@@ -20548,36 +13717,6 @@ data _null_;
 run;
 
 %mend mm_getfoldertree;
-/**
-  @file
-  @brief Creates dataset with all members of a metadata group
-  @details This macro will query SAS metadata and return all the members
-    of a particular group.
-
-  Usage:
-
-      %mm_getgroupmembers(someGroupName
-        ,outds=work.mm_getgroupmembers
-        ,emails=YES
-      )
-
-  @param [in] group metadata group for which to bring back members
-  @param [out] outds= (work.mm_getgroupmembers)
-    The dataset to create that contains the list of members
-  @param [in] emails= (NO) Set to YES to bring back email addresses
-  @param [in] id= (NO) Set to yes if passing an ID rather than a group name
-
-  @returns outds  dataset containing all members of the metadata group
-
-  <h4> Related Macros </h4>
-  @li mm_getgorups.sas
-  @li mm_adduser2group.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getgroupmembers(
     group /* metadata group for which to bring back members */
     ,outds=work.mm_getgroupmembers /* output dataset to contain the results */
@@ -20627,38 +13766,6 @@ run;
   run;
 
 %mend mm_getgroupmembers;
-/**
-  @file
-  @brief Creates dataset with all groups or just those for a particular user
-  @details Provide a metadata user to get groups for just that user, or leave
-    blank to return all groups.
-  Usage:
-
-    - all groups: `%mm_getGroups()`
-
-    - all groups for a particular user: `%mm_getgroups(user=&sysuserid)`
-
-  @param [in] user= the metadata user to return groups for.  Leave blank for all
-    groups.
-  @param [in] repo= (foundation) the metadata repository that contains the
-    user/group information
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-  @param [out] outds= (work.mm_getgroups) The dataset to create that contains
-    the list of groups
-
-  @returns outds contains GROUPURI, GROUPNAME and GROUPDESC as character
-    columns of length 256 bytes. An unknown user or a user with no groups
-    returns zero rows.
-
-  <h4> SAS Macros </h4>
-  @li mddl_getgroups.sas
-  @li mf_getuniquename.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getgroups(
     user=
     ,outds=work.mm_getGroups
@@ -20733,97 +13840,6 @@ run;
 %end;
 
 %mend mm_getgroups;
-/**
-  @file
-  @brief Compares the metadata of a library with the physical tables
-  @details Creates a series of output tables that show the differences between
-  metadata and physical tables.
-  Each output can be created with an optional prefix.
-
-  Credit - Paul Homes
-  https://platformadmin.com/blogs/paul/2012/11/sas-proc-metalib-ods-output
-
-  Usage:
-
-      %* create (and assign) a library for testing purposes ;
-      %mm_createlibrary(
-        libname=My Temp Library,
-        libref=XXTEMPXX,
-        tree=/User Folders/&sysuserid,
-        directory=%sysfunc(pathname(work))
-      )
-
-      %* create some tables;
-      data work.table1 table2 table3;
-        a=1;b='two';c=3;
-      run;
-
-      %* register the tables;
-      proc metalib;
-        omr=(library="My Temp Library");
-        report(type=detail);
-        update_rule (delete);
-      run;
-
-      %* modify the tables;
-      proc sql;
-      drop table table3;
-      alter table table2 drop c;
-      alter table table2 add d num;
-
-      %* run the macro;
-      %mm_getlibmetadiffs(libname=My Temp Library)
-
-      %* delete the library ;
-      %mm_deletelibrary(name=My Temp Library)
-
-  The program will create four output tables, with the following structure (and
-  example data):
-
-  #### &prefix.added
-  |name:$32.|metaID:$17.|SAStabName:$32.|
-  |---|---|---|
-  | | |DATA1|
-
-  #### &prefix.deleted
-  |name:$32.|metaID:$17.|SAStabName:$32.|
-  |---|---|---|
-  |TABLE3|A5XLSNXI.BK0001HO|TABLE3|
-
-  #### &prefix.updated
-  |tabName:$32.|tabMetaID:$17.|SAStabName:$32.|metaName:$32.|metaID:$17.|sasname:$32.|metaType:$16.|change:$64.|
-  |---|---|---|---|---|---|---|---|
-  |TABLE2|A5XLSNXI.BK0001HN|TABLE2|c|A5XLSNXI.BM000MA9|c|Column|Deleted|
-  | | | |d| |d|Column|Added|
-
-  #### &prefix.meta
-  |Label1:$28.|cValue1:$1.|nValue1:D12.3|
-  |---|---|---|
-  |Total tables analyzed|4|4|
-  |Tables to be Updated|1|1|
-  |Tables to be Deleted|1|1|
-  |Tables to be Added|1|1|
-  |Tables matching data source|1|1|
-  |Tables not processed|0|0|
-
-  If you are interested in more functionality like this (checking the health of
-  SAS metadata and your SAS 9 environment) then do contact [Allan Bowe](
-  https://www.linkedin.com/in/allanbowe) for details of our SAS 9 Health Check
-  service.
-
-  Our system scan will perform hundreds of checks to identify common issues,
-  such as dangling metadata, embedded passwords, security issues and more.
-
-  @param [in] libname= the metadata name of the library to be compared
-  @param [out] outlib=(work) The library in which to store the output tables.
-  @param [out] prefix=(metadiff) The prefix for the four tables created.
-
-  @version 9.3
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 112}
-**/
-
 %macro mm_getlibmetadiffs(
   libname= ,
   prefix=metadiff,
@@ -20862,33 +13878,6 @@ run;
   run;
 
 %mend mm_getlibmetadiffs;
-/**
-  @file
-  @brief Creates a dataset with all metadata libraries
-  @details Will only show the libraries to which a user has the requisite
-    metadata access.
-
-  @param [out] outds= (work.mm_getlibs)
-    The library.dataset to create that contains the list of libraries
-
-  @returns outds  dataset containing all groups in a column named "metagroup"
-    (defaults to work.mm_getlibs). The following columns are provided:
-    - LibraryId
-    - LibraryName
-    - LibraryRef
-    - Engine
-
-  @note The following filenames are created and then de-assigned:
-
-      filename sxlemap clear;
-      filename response clear;
-      libname _XML_ clear;
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getlibs(
     outds=work.mm_getLibs
 )/*/STORE SOURCE*/;
@@ -20958,26 +13947,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_getlibs;
-/**
-  @file
-  @brief Creates a dataset with all metadata objects for a particular type
-
-  @param [in] type= the metadata type for which to return all objects
-  @param [out] outds= the dataset to create that contains the list of types
-
-  @returns outds  dataset containing all objects
-
-  @note The following filenames are created and then de-assigned:
-
-      filename sxlemap clear;
-      filename response clear;
-      libname _XML_ clear;
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getobjects(
   type=SASLibrary
   ,outds=work.mm_getobjects
@@ -21027,27 +13996,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_getobjects;
-/**
-  @file mm_getpublictypes.sas
-  @brief Creates a dataset with all deployable public types
-  @details More info:
-  https://support.sas.com/documentation/cdl/en/bisag/65422/HTML/default/viewer.htm#n1nkrdzsq5iunln18bk2236istkb.htm
-
-  Usage:
-
-        * dataset will contain one column - publictype ($64);
-        %mm_getpublictypes(outds=types)
-
-  @param [out] outds= (work.mm_getpublictypes) The library.dataset to create
-
-  @returns outds= dataset containing all types
-
-  @version 9.3
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 115}
-**/
-
 %macro mm_getpublictypes(
     outds=work.mm_getpublictypes
 )/*/STORE SOURCE*/;
@@ -21116,26 +14064,6 @@ insert into &outds values ('UserGroup');
 quit;
 
 %mend mm_getpublictypes;
-/**
-  @file
-  @brief Creates a dataset with all available repositories
-
-  @param [out] outds= (work.mm_getrepos)
-    The dataset to create that contains the list of repos
-
-  @returns outds  dataset containing all repositories
-
-  @note The following filenames are created and then de-assigned:
-
-      filename sxlemap clear;
-      filename response clear;
-      libname _XML_ clear;
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getrepos(
   outds=work.mm_getrepos
 )/*/STORE SOURCE*/;
@@ -21248,33 +14176,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_getrepos;
-/**
-  @file mm_getroles.sas
-  @brief Creates a table containing a list of roles
-  @details
-
-  Usage:
-
-      %mm_getroles()
-
-  @param [out] outds= (work.mm_getroles)
-    The dataset to create that contains the list of roles
-
-  @returns outds  dataset containing all roles, with the following columns:
-    - uri
-    - name
-
-  @note The following filenames are created and then de-assigned:
-
-      filename sxlemap clear;
-      filename response clear;
-      libname _XML_ clear;
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mm_getroles(
     outds=work.mm_getroles
 )/*/STORE SOURCE*/;
@@ -21322,31 +14223,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_getroles;
-/**
-  @file mm_getservercontexts.sas
-  @brief Creates a dataset with all server contexts in all repos
-  @details
-  Usage:
-
-    %mm_getservercontexts(outds=mm_getservercontexts)
-
-  @param [out] outds= (work.mm_getrepos)
-    the dataset to create that contains the list
-
-  @note The following filenames are created and then de-assigned:
-
-      filename __mc1 clear;
-      filename __mc2 clear;
-      libname __mc3 clear;
-
-  <h4> SAS Macros </h4>
-  @li mm_getrepos.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mm_getservercontexts(
   outds=work.mm_getrepos
 )/*/STORE SOURCE*/;
@@ -21414,35 +14290,6 @@ filename __mc1 clear;
 filename __mc2 clear;
 
 %mend mm_getservercontexts;
-/**
-  @file
-  @brief Writes the code of an STP to an external file
-  @details Fetches the SAS code from a Stored Process where the code is stored
-  in metadata.
-
-  Usage:
-
-      %mm_getstpcode(tree=/some/meta/path
-        ,name=someSTP
-        ,outloc=/some/unquoted/filename.ext
-      )
-
-  @param [in] tree= The metadata path of the Stored Process (can also contain
-    name)
-  @param [in] name= Stored Process name.  Leave blank if included above.
-  @param [out] outloc= (0) full and unquoted path to the desired text file.
-    This will be overwritten if it already exists.
-  @param [out] outref= (0) Fileref to which to write the code.
-  @param [out] showlog=(NO) Set to YES to print log to the window
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mp_abort.sas
-
-  @author Allan Bowe
-
-**/
-
 %macro mm_getstpcode(
     tree=/User Folders/sasdemo/somestp
     ,name=
@@ -21492,9 +14339,6 @@ run;
   ,msg=%str(&tree&name.(StoredProcess) not found!)
 )
 
-/**
-  * Now we can extract the textstore
-  */
 filename __getdoc temp lrecl=10000000;
 proc metadata
   in="<GetMetadata><Reposid>$METAREPOSITORY</Reposid>
@@ -21584,29 +14428,6 @@ filename __getdoc clear;
 %end;
 
 %mend mm_getstpcode;
-/**
-  @file
-  @brief Get the properties of a Stored Process
-  @details Extracts various properties and creates an output table in the
-  structure below:
-
-|STP_URI:$200.|SERVERCONTEXT:$200.|STOREDPROCESSCONFIGURATION:$1000.|SOURCECODE_FIRST32K:$32767.|PATH:$76.|
-|---|---|---|---|---|
-|`A5DN9TDQ.BH0000C8 `|`SASApp `|`<?xml version="1.0" encoding="UTF-8"?><StoredProcess><ServerContext LogicalServerType="Sps" OtherAllowed="false"/><ResultCapabilities Package="false" Streaming="true"/><OutputParameters/></StoredProcess> `|`%put first 32767 bytes of code; `|`/path/to/my/stp`|
-
-  @param [in] pgm The metadata path of the Stored Process
-  @param [out] outds= (work.mm_getstpinfo) The output table to create
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> Related Files </h4>
-  @li mm_getstpcode.sas
-  @li mm_getstps.sas
-  @li mm_createstp.sas
-  @li mm_deletestp.sas
-
-  @sasjslint {"maxLineLength": 292}
-**/
-
 %macro mm_getstpinfo(pgm
   ,outds=work.mm_getstpinfo
   ,mDebug=0
@@ -21652,50 +14473,6 @@ data &outds;
 run;
 
 %mend mm_getstpinfo ;
-/**
-  @file
-  @brief Returns a dataset with all Stored Processes, or just those in a
-    particular folder / with a  particular name.
-  @details Leave blank to get all stps.  Provide a Tree (path or uri) or a
-    name (not case sensitive) to filter that way also.
-  usage:
-
-      %mm_getstps()
-
-      %mm_getstps(name=My STP)
-
-      %mm_getstps(tree=/My Folder/My STPs)
-
-      %mm_getstps(tree=/My Folder/My STPs, name=My STP)
-
-  <h4> SAS Macros </h4>
-  @li mm_gettree.sas
-  @li mf_nobs.sas
-
-  @param [in] tree= () the metadata folder location in which to search.
-      Leave blank for all folders.  Does not search subdirectories.
-  @param [in] name= Provide the name of an STP to search for just that one.  Can
-    combine with the <code>tree=</code> parameter.
-  @param [out] outds= the dataset to create that contains the list of stps.
-  @param [in] mDebug= set to 1 to show debug messages in the log
-  @param [in] showDesc= provide a non blank value to return stored process
-    descriptions
-  @param [in] showUsageVersion= ()
-    Provide a non blank value to return the UsageVersion.
-    This is either 1000000 (type 1, 9.2) or 2000000 (type2, 9.3 onwards).
-
-  @returns outds  dataset containing the following columns
-    - stpuri
-    - stpname
-    - treeuri
-    - stpdesc (if requested)
-    - usageversion (if requested)
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_getstps(
     tree=
     ,name=
@@ -21763,29 +14540,6 @@ data &outds ;
 run;
 
 %mend mm_getstps;
-/**
-  @file mm_gettableid.sas
-  @brief Get the metadata id for a particular table
-  @details Provide a libref and table name to return the corresponding metadata
-  in an output datataset.
-
-  Usage:
-
-      - get a table id
-      %mm_gettableid(libref=METALIB,ds=SOMETABLE,outds=iwant)
-
-  @param [in] libref= The libref to search
-  @param [in] ds= The input dataset to check
-  @param [out] outds= the dataset to create that contains the `tableuri`
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @returns outds  dataset containing `tableuri` and `tablename`
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mm_gettableid(
     libref=
     ,ds=
@@ -21830,37 +14584,6 @@ data &outds;
 run;
 
 %mend mm_gettableid;
-/**
-  @file
-  @brief Creates a dataset with all metadata tables for a particular library
-  @details Will only show the tables for which the executing user has the
-    requisite metadata access.
-
-  usage:
-
-      %mm_gettables(uri=A5X8AHW1.B40001S5)
-
-  @param [in] uri= the uri of the library for which to return tables
-  @param [out] outds= (work.mm_gettables) the dataset to contain the list of
-    tables
-  @param [in] getauth= (YES) Fetch the authdomain used in database connections.
-    Set to NO to improve runtimes in larger environments, as there can be a
-    performance hit on the `metadata_getattr(domainuri, "Name", AuthDomain)`
-    call.
-
-  @returns outds  dataset containing all groups in a column named "metagroup"
-    (defaults to work.mm_getlibs). The following columns are provided:
-    - tablename
-    - tableuri
-    - libref
-    - libname
-    - libdesc
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_gettables(
     uri=
     ,outds=work.mm_gettables
@@ -21891,14 +14614,11 @@ data &outds;
   rc= metadata_getattr(uri, "IsPreassigned", IsPreassigned);
   rc= metadata_getattr(uri, "Id", Id);
 
-  /*** Get associated ServerContext ***/
   rc= metadata_getnasn(uri, "DeployedComponents", 1, serveruri);
   if rc > 0 then rc2= metadata_getattr(serveruri, "Name", ServerContext);
   else ServerContext='';
 
-    /*** If the library is a DBMS library, get the Authentication Domain
-          associated with the DBMS connection credentials ***/
-  if IsDBMSLibname="1" and "&getauth"='YES' then do;
+    if IsDBMSLibname="1" and "&getauth"='YES' then do;
     rc= metadata_getnasn(uri, "LibraryConnection", 1, conn_uri);
     if rc>0 then do;
       rc2= metadata_getnasn(conn_uri, "Domain", 1, domainuri);
@@ -21906,7 +14626,6 @@ data &outds;
     end;
   end;
 
-  /*** Get the path/database schema for this library ***/
   rc=metadata_getnasn(uri, "UsingPackages", 1, usingpkguri);
   if rc>0 then do;
     rc=metadata_resolve(usingpkguri,type,id);
@@ -21917,8 +14636,6 @@ data &outds;
     else path_schema="unknown";
   end;
 
-  /*** Get the tables associated with this library ***/
-  /*** If DBMS, tables are associated with DatabaseSchema ***/
   if type='DatabaseSchema' then do;
     t=1;
     ntab=metadata_getnasn(usingpkguri, "Tables", t, tableuri);
@@ -21950,32 +14667,6 @@ by tablename tableuri;
 run;
 
 %mend mm_gettables;
-/**
-  @file
-  @brief Returns the metadata path and object from either the path or object
-  @details Provide a metadata BIP tree path, or the uri for the bottom level
-  folder, to obtain a dataset (<code>&outds</code>) containing both the path
-  and uri.
-
-  Usage:
-
-      %mm_getTree(tree=/User Folders/sasdemo)
-
-
-  @param [in] tree= the BIP Tree folder path or uri
-  @param [out] outds= the dataset to create that contains the tree path & uri
-  @param [in] inds= an optional input dataset to augment with treepath & treeuri
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @returns outds  dataset containing the following columns:
-      - treeuri
-      - treepath
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_gettree(
     tree=
     ,inds=
@@ -22018,27 +14709,6 @@ data &outds;
   stop;
 run;
 %mend mm_gettree;
-/**
-  @file
-  @brief Creates a dataset with all metadata types
-  @details Usage:
-
-    %mm_gettypes(outds=types)
-
-  @param [in] outds= (work.mm_gettypes)
-    The dataset to create that contains the list of types
-  @returns outds  dataset containing all types
-  @note The following filenames are created and then de-assigned:
-
-      filename sxlemap clear;
-      filename response clear;
-      libname _XML_ clear;
-
-  @version 9.2
-  @author Allan Bowe
-
-**/
-
 %macro mm_gettypes(
     outds=work.mm_gettypes
 )/*/STORE SOURCE*/;
@@ -22093,32 +14763,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_gettypes;
-/**
-  @file mm_getusers.sas
-  @brief Creates a table containing a list of all users
-  @details Only shows a limited number of attributes as some sites will have a
-  LOT of users.
-
-  Usage:
-
-      %mm_getusers()
-
-  Optionally, filter for a user (useful to get the uri):
-
-      %mm_getusers(user=&_metaperson)
-
-  @returns outds  dataset containing all users, with the following columns:
-    - uri
-    - name
-
-  @param [in] user= (0) Set to a metadata user to filter on that user
-  @param [out] outds= (work.mm_getusers) The output table to create
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mm_getusers(
     outds=work.mm_getusers,
     user=0
@@ -22189,33 +14833,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_getusers;
-/**
-  @file
-  @brief Retrieves properties of the SAS web app server
-  @details
-  Usage:
-
-      %mm_getwebappsrvprops(outds= some_ds)
-      data _null_;
-        set some_ds(where=(name='webappsrv.server.url'));
-        put value=;
-      run;
-
-  @param [out] outds= the dataset to create that contains the list of properties
-
-  @returns outds  dataset containing all properties
-
-  @note The following filenames are created and then de-assigned:
-
-      filename __in clear;
-      filename __out clear;
-      libname __shake clear;
-
-  @version 9.4
-  @author Allan Bowe https://github.com/sasjs/core
-
-**/
-
 %macro mm_getwebappsrvprops(
     outds= mm_getwebappsrvprops
 )/*/STORE SOURCE*/;
@@ -22324,82 +14941,6 @@ filename __out clear;
 filename __shake clear;
 
 %mend mm_getwebappsrvprops;
-/**
-  @file mm_spkexport.sas
-  @brief Creates an batch spk export command
-  @details Creates a script that will export everything in a metadata folder to
-    a specified location.
-    If you have XCMD enabled, then you can use mmx_spkexport (which performs
-    the actual export)
-
-    Note - the batch tools require a username and password.  For security,
-    these are expected to have been provided in a protected directory.
-
-  Usage:
-
-      %* import the macros (or make them available some other way);
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* create sample text file as input to the macro;
-      filename tmp temp;
-      data _null_;
-        file tmp;
-        put '%let mmxuser="sasdemo";';
-        put '%let mmxpass="Mars321";';
-      run;
-
-      filename myref "%sysfunc(pathname(work))/mmxexport.sh"
-        permission='A::u::rwx,A::g::r-x,A::o::---';
-      %mm_spkexport(metaloc=%str(/my/meta/loc)
-          ,outref=myref
-          ,secureref=tmp
-          ,cmdoutloc=%str(/tmp)
-      )
-
-  Alternatively, call without inputs to create a function style output
-
-      filename myref "/tmp/mmscript.sh"
-        permission='A::u::rwx,A::g::r-x,A::o::---';
-      %mm_spkexport(metaloc=%str(/my/meta/loc)
-          outref=myref
-          ,cmdoutloc=%str(/tmp)
-          ,cmdoutname=mmx
-      )
-
-  You can then navigate and execute as follows:
-
-      cd /tmp
-      ./mmscript.sh "myuser" "mypass"
-
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mf_isblank.sas
-  @li mf_loc.sas
-  @li mm_tree.sas
-  @li mp_abort.sas
-
-
-  @param [in] metaloc= the metadata folder to export
-  @param [in] secureref= fileref containing the username / password (should
-    point to a file in a secure location). Leave blank to substitute $bash vars.
-  @param [in] excludevars= (0) A space seperated list of macro variable names,
-    each of which contains a value that should be used to filter the output
-    objects.
-  @param [out] outref= fileref to which to write the command
-  @param [out] cmdoutloc= (%sysfunc(pathname(work))) The directory to which the
-    command will write the SPK
-  @param [out] cmdoutname= (mmxport) The name of the spk / log files to create
-    (will be identical just with .spk or .log extension)
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mm_spkexport(metaloc=
   ,secureref=
   ,excludevars=0
@@ -22470,72 +15011,6 @@ run;
 )
 
 %mend mm_spkexport;
-/**
-  @file mm_tree.sas
-  @brief Returns all folders / subfolder content for a particular root
-  @details Shows all members and SubTrees for a particular root.
-
-  Model:
-
-      metauri char(64),
-      name char(256) format=$256. informat=$256. label='name',
-      path char(1024),
-      publictype char(32),
-      MetadataUpdated char(32),
-      MetadataCreated char(32)
-
-  Usage:
-
-      %* load macros;
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* export everything;
-      %mm_tree(root= ,outds=iwantthisdataset)
-
-      %* export everything in a specific folder;
-      %mm_tree(root=%str(/my/folder) ,outds=stuff)
-
-      %* export only folders;
-      %mm_tree(root=%str(/my/folder) ,types=Folder ,outds=stuf)
-
-      %* show only exportable content;
-      %mm_tree(root=%str(/) ,types=EXPORTABLE ,outds=exportable)
-
-      %* with specific types;
-      %mm_tree(root=%str(/my/folder)
-        ,types=
-            DeployedJob
-            ExternalFile
-            Folder
-            Folder.SecuredData
-            GeneratedTransform
-            InformationMap.Relational
-            Job
-            Library
-            Prompt
-            StoredProcess
-            Table
-        ,outds=morestuff)
-
-  <h4> SAS Macros </h4>
-  @li mf_getquotedstr.sas
-  @li mm_getpublictypes.sas
-  @li mf_isblank.sas
-
-  @param [in] root= the parent folder under which to return all contents
-  @param [in] outds= the dataset to create that contains the list of directories
-  @param [in] types= Space-seperated, unquoted list of types for filtering the
-    output.  Special types:
-
-    * ALl - return all types (the default)
-    * EXPORTABLE - return only the content types that can be exported in an SPK
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
 %macro mm_tree(
     root=
     ,types=ALL
@@ -22643,39 +15118,6 @@ filename response clear;
 libname _XML_ clear;
 
 %mend mm_tree;
-/**
-  @file
-  @brief Add or update an extension to an application component
-  @details A SAS Application (SoftwareComponent) is a great place to store app
-    specific parameters.  There are two main places those params can be stored:
-    1) Configuration, and 2) Extensions.  The second location will enable end
-    users to modify parameters even if they don't have the Configuration Manager
-    plugin in SMC.  This macro can be used after creating an application with
-    the mm_createapplication.sas macro.  If a parameter with the same name
-    exists, it is updated.  If it does not, it is created.
-
-  Usage:
-
-    %mm_updateappextension(app=/my/metadata/path/myappname
-      ,paramname=My Param
-      ,paramvalue=My value
-      ,paramdesc=some description)
-
-
-  @param [in] app= the BIP Tree folder path plus Application Name
-  @param [in] paramname= Parameter name
-  @param [in] paramvalue= Parameter value
-  @param [in] paramdesc= Parameter description
-
-  @param [in] frefin= change default inref if it clashes with an existing one
-  @param [out] frefout= change default outref if it clashes with an existing one
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mm_updateappextension(app=
   ,paramname=
   ,paramvalue=
@@ -22777,31 +15219,6 @@ run;
 %end;
 
 %mend mm_updateappextension;
-/**
-  @file
-  @brief Update the TextStore in a Document with the same name
-  @details Enables arbitrary content to be stored in a document object
-
-  Usage:
-
-    %mm_updatedocument(path=/my/metadata/path
-      ,name=docname
-      ,text="/file/system/some.txt")
-
-
-  @param [in] path= the BIP Tree folder path
-  @param [in] name=Document Name
-  @param [in] text=a source file containing the text to be added
-
-  @param [in] frefin= change default inref if it clashes with an existing one
-  @param [out] frefout= change default outref if it clashes with an existing one
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mm_updatedocument(path=
   ,name=
   ,text=
@@ -22893,34 +15310,11 @@ run;
 %end;
 
 %mend mm_updatedocument;
-/**
-  @file
-  @brief Updates a type 2 stored process to run on STP or WKS context
-  @details Only works on Type 2 (9.3 compatible) STPs
-
-  Usage:
-
-      %mm_updatestpservertype(target=/some/meta/path/myStoredProcess
-        ,type=WKS)
-
-
-  @param [in] target= full path to the STP being deleted
-  @param [in] type= Either WKS or STP depending on whether Workspace or
-    Stored Process type required
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mm_updatestpservertype(
   target=
   ,type=
 )/*/STORE SOURCE*/;
 
-/**
-  * Check STP does exist
-  */
 %local cmtype;
 data _null_;
   length type uri $256;
@@ -22960,33 +15354,6 @@ run;
 %else %put %str(ERR)OR: Issue with &sysmacroname;
 
 %mend mm_updatestpservertype;
-/**
-  @file
-  @brief Update the source code of a type 2 STP
-  @details Uploads the contents of a text file or fileref to an existing type 2
-    STP.  A type 2 STP has its source code saved in metadata.
-
-  Usage:
-
-      %mm_updatestpsourcecode(stp=/my/metadata/path/mystpname
-        ,stpcode="/file/system/source.sas")
-
-  @param [in] stp= the BIP Tree folder path plus Stored Process Name
-  @param [in] stpcode= () The source file (or fileref) containing the SAS
-    code to load into the stp.
-    For multiple files, they should simply be concatenated first.
-  @param [in] minify= (NO) Set to YES in order to strip comments, blank lines,
-    and CRLFs.
-  @param [in] mDebug= set to 1 to show debug messages in the log
-
-  @version 9.3
-  @author Allan Bowe
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-**/
-
 %macro mm_updatestpsourcecode(stp=
   ,stpcode=
   ,minify=NO
@@ -23093,60 +15460,6 @@ run;
 %end;
 
 %mend mm_updatestpsourcecode;
-/**
-  @file mm_webout.sas
-  @brief Send data to/from SAS Stored Processes
-  @details This macro should be added to the start of each Stored Process,
-  **immediately** followed by a call to:
-
-      %mm_webout(FETCH)
-
-  This will read all the input data and create same-named SAS datasets in the
-  WORK library.  You can then insert your code, and send data back using the
-  following syntax:
-
-      data some datasets; * make some data ;
-      retain some columns;
-      run;
-
-      %mm_webout(OPEN)
-      %mm_webout(ARR,some)  * Array format, fast, suitable for large tables ;
-      %mm_webout(OBJ,datasets) * Object format, easier to work with ;
-
-  Finally, wrap everything up send some helpful system variables too
-
-      %mm_webout(CLOSE)
-
-
-  @param [in] action Either FETCH, OPEN, ARR, OBJ or CLOSE
-  @param [in] ds The dataset to send back to the frontend
-  @param [out] dslabel= Value to use instead of table name for sending to JSON
-  @param [in] fmt= (N) Setting Y converts all vars to their formatted values
-  @param [out] fref= (_webout) The fileref to which to write the JSON
-  @param [in] missing= (NULL) Special numeric missing values can be sent as NULL
-    (eg `null`) or as STRING values (eg `".a"` or `".b"`)
-  @param [in] showmeta= (N) Set to Y to output metadata alongside each table,
-    such as the column formats and types.  The metadata is contained inside an
-    object with the same name as the table but prefixed with a dollar sign - ie,
-    `,"$tablename":{"formats":{"col1":"$CHAR1"},"types":{"COL1":"C"}}`
-  @param [in] workobs= (0) When set to a positive integer, will create a new
-    output object (WORK) which contains this number of observations from all
-    tables in the WORK library.
-  @param [in] maxobs= (MAX) Provide an integer to limit the number of input rows
-    that should be converted to output JSON
-
-  <h4> SAS Macros </h4>
-  @li mp_jsonout.sas
-  @li mf_getuser.sas
-
-  <h4> Related Macros </h4>
-  @li ms_webout.sas
-  @li mv_webout.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
 %macro mm_webout(action,ds,dslabel=,fref=_webout,fmt=N,missing=NULL
   ,showmeta=N,maxobs=MAX,workobs=0
 );
@@ -23194,10 +15507,6 @@ run;
   /* fix encoding */
   OPTIONS NOBOMFILE;
 
-  /**
-    * check xengine type to avoid the below err message:
-    * > Function is only valid for filerefs using the CACHE access method.
-    */
   data _null_;
     set sashelp.vextfl(where=(fileref="_WEBOUT"));
     if xengine='STREAM' then do;
@@ -23348,29 +15657,6 @@ run;
 %end;
 
 %mend mm_webout;
-/**
-  @file
-  @brief Creates a metadata folder
-  @details Creates a metadata folder using the batch tools
-
-  Usage:
-
-      %mmx_createmetafolder(loc=/some/meta/folder,user=sasdemo,pass=mars345)
-
-  <h4> SAS Macros </h4>
-  @li mf_loc.sas
-  @li mp_abort.sas
-
-  @param [in] loc= the metadata folder to delete
-  @param [in] user= username
-  @param [in] pass= password
-
-  @version 9.4
-  @author Allan Bowe
-
-  @sasjslint {"noXcmd": false}
-**/
-
 %macro mmx_createmetafolder(loc=,user=,pass=);
 
 %local host port path connx_string msg;
@@ -23399,30 +15685,6 @@ run;
 )
 
 %mend mmx_createmetafolder;
-/**
-  @file
-  @brief Deletes a metadata folder
-  @details Deletes a metadata folder (and contents) using the batch tools, as
-    documented here:
-    https://documentation.sas.com/?docsetId=bisag&docsetTarget=p0zqp8fmgs4o0kn1tt7j8ho829fv.htm&docsetVersion=9.4&locale=en
-
-  Usage:
-
-      %mmx_deletemetafolder(loc=/some/meta/folder,user=sasdemo,pass=mars345)
-
-  <h4> SAS Macros </h4>
-  @li mf_loc.sas
-
-  @param [in] loc= the metadata folder to delete
-  @param [in] user= username
-  @param [in] pass= password
-
-  @version 9.4
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 123, "noXcmd": false}
-**/
-
 %macro mmx_deletemetafolder(loc=,user=,pass=);
 
 %local host port path connx_string;
@@ -23440,52 +15702,6 @@ data _null_;
 run;
 
 %mend mmx_deletemetafolder;
-/**
-  @file mmx_spkexport.sas
-  @brief Exports everything in a particular metadata folder
-  @details Will export everything in a metadata folder to a specified location.
-    Note - the batch tools require a username and password.  For security,
-    these are expected to have been provided in a protected directory.
-
-Usage:
-
-    %* import the macros (or make them available some other way);
-    filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-    %inc mc;
-
-    %* create sample text file as input to the macro;
-    filename tmp temp;
-    data _null_;
-      file tmp;
-      put '%let mmxuser=sasdemo;';
-      put '%let mmxpass=Mars321';
-    run;
-
-    filename outref "%sysfunc(pathname(work))";
-    %mmx_spkexport(
-        metaloc=%str(/30.Projects/3001.Internal/300115.DataController/dc1)
-        ,secureref=tmp
-        ,outspkpath=%str(/tmp)
-    )
-
-  <h4> SAS Macros </h4>
-  @li mf_loc.sas
-  @li mm_tree.sas
-  @li mf_getuniquefileref.sas
-  @li mp_abort.sas
-
-  @param [in] metaloc= the metadata folder to export
-  @param [in] secureref= () fileref containing the username / password
-    (should point to a file in a secure location)
-  @param [in] outspkname= name of the spk to be created (default is mmxport).
-  @param [in] outspkpath= ((%sysfunc(pathname(WORK)))
-    directory in which to create the SPK.
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro mmx_spkexport(metaloc=
   ,secureref=
   ,outspkname=mmxport
@@ -23534,33 +15750,6 @@ run;
 %inc &fref1;
 
 %mend mmx_spkexport;
-/**
-  @file
-  @brief Sets the http headers in the SASjs/server response
-  @details For GET requests, SASjs server will use the file generated by this
-  macro for setting the appropriate http headers in the response.
-
-  It works by writing a file to the session directory, that is then ingested by
-  the server.
-
-  The location of this file is driven by the global variable
-  `_sasjs_webout_headers` which is made available in the autoexec.
-
-  Usage:
-
-      %mfs_httpheader(Content-Type,application/csv)
-
-  @param [in] header_name Name of the http header to set
-  @param [in] header_value Value of the http header to set
-
-  <h4> Related Macros </h4>
-  @li mcf_stpsrv_header.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro mfs_httpheader(header_name
   ,header_value
 )/*/STORE SOURCE*/;
@@ -23587,43 +15776,6 @@ run;
 %let rc=%sysfunc(filename(&fref));
 
 %mend mfs_httpheader;
-/**
-  @file
-  @brief Adds a user to a group on SASjs Server
-  @details Adds a user to a group based on userid and groupid.  Both user and
-  group must already exist.
-
-  Examples:
-
-      %ms_adduser2group(uid=1,gid=1)
-
-
-  @param [in] uid= (0) The User ID to be added
-  @param [in] gid= (0) The Group ID to contain the new user
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [out] outds= (work.ms_adduser2group) This output dataset will contain
-    the new list of group members, eg:
-|DISPLAYNAME:$18.|USERNAME:$10.|ID:best.|
-|---|---|---|
-|`Super Admin `|`secretuser `|`1`|
-|`Sabir Hassan`|`sabir`|`2`|
-|`Mihajlo Medjedovic `|`mihajlo `|`3`|
-|`Ivor Townsend `|`ivor `|`4`|
-|`New User `|`newuser `|`5`|
-
-
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mp_abort.sas
-
-  <h4> Related Files </h4>
-  @li ms_creategroup.sas
-  @li ms_createuser.sas
-
-**/
-
 %macro ms_adduser2group(uid=0
     ,gid=0
     ,outds=work.ms_adduser2group
@@ -23709,33 +15861,6 @@ options &optval;
 %end;
 
 %mend ms_adduser2group;
-/**
-  @file
-  @brief Creates a file on SASjs Drive
-  @details Creates a file on SASjs Drive. To use the file as a Stored Program,
-  it must have a ".sas" extension.
-
-  Example:
-
-      filename stpcode temp;
-      data _null_;
-        file stpcode;
-        put '%put hello world;';
-      run;
-      %ms_createfile(/some/stored/program.sas, inref=stpcode)
-
-  @param [in] driveloc The full path to the file in SASjs Drive
-  @param [in] inref= (0) The fileref containing the file to create.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-  @li ms_deletefile.sas
-
-**/
-
 %macro ms_createfile(driveloc
     ,inref=0
     ,mdebug=0
@@ -23821,44 +15946,6 @@ run;
 options &optval;
 
 %mend ms_createfile;
-/**
-  @file
-  @brief Creates a group on SASjs Server
-  @details Creates a group on SASjs Server with the following attributes:
-
-  @li name
-  @li description
-  @li isActive
-
-  Examples:
-
-      %ms_creategroup(mynewgroup)
-
-      %ms_creategroup(mynewergroup, desc=The group description)
-
-  @param [in] groupname The group name to create.  No spaces or special chars.
-  @param [in] desc= (0) If no description provided, group name will be used.
-  @param [in] isactive= (true) Set to false to create an inactive group.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [out] outds= (work.ms_creategroup) This output dataset will contain the
-    values from the JSON response (such as the id of the new group)
-|DESCRIPTION:$1.|GROUPID:best.|ISACTIVE:best.|NAME:$11.|
-|---|---|---|---|
-|`The group description`|`2 `|`1 `|`mynewergroup `|
-
-
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mp_abort.sas
-
-  <h4> Related Files </h4>
-  @li ms_creategroup.test.sas
-  @li ms_getgroups.sas
-
-**/
-
 %macro ms_creategroup(groupname
     ,desc=0
     ,isactive=true
@@ -23970,48 +16057,6 @@ options &optval;
 %end;
 
 %mend ms_creategroup;
-/**
-  @file
-  @brief Creates a user on SASjs Server
-  @details Creates a user on SASjs Server with the following attributes:
-
-  @li UserName
-  @li Password
-  @li isAdmin
-  @li displayName
-
-  The userid is created by sasjs/server. All users are created with `isActive`
-  set to `true`.
-
-  Example:
-
-      %ms_createuser(newuser,secretpass,displayname=New User!)
-
-  @param [in] username The username to apply.  No spaces or special characters.
-  @param [in] password The initial password to set.
-  @param [in] isadmin= (false) Set to true to give the user admin rights
-  @param [in] displayName= (0) Set a friendly name (spaces & special characters
-    are ok).  If not provided, username will be used instead.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [out] outds= (work.ms_createuser) This output dataset will contain the
-    values from the JSON response (such as the id of the new user)
-|ID:best.|DISPLAYNAME:$8.|USERNAME:$8.|ISACTIVE:best.|ISADMIN:best.|
-|---|---|---|---|---|
-|`6 `|`New User `|`newuser `|`1 `|`0 `|
-
-
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mp_abort.sas
-
-  <h4> Related Files </h4>
-  @li ms_createuser.test.sas
-  @li ms_getusers.sas
-
-**/
-
 %macro ms_createuser(username,password
     ,isadmin=false
     ,displayname=0
@@ -24116,63 +16161,6 @@ options &optval;
 %end;
 
 %mend ms_createuser;
-/**
-  @file ms_createwebservice.sas
-  @brief Create a Web-Ready Stored Program
-  @details This macro creates a Stored Program along with the necessary precode
-  to enable the %webout() macro
-
-  Usage:
-  <code>
-    %* compile macros ;
-    filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-    %inc mc;
-
-    %* parmcards lets us write to a text file from open code ;
-    filename ft15f001 temp;
-    parmcards4;
-        %webout(FETCH)
-        %* do some sas, any inputs are now already WORK tables;
-        data example1 example2;
-          set sashelp.class;
-        run;
-        %* send data back;
-        %webout(OPEN)
-        %webout(ARR,example1) * Array format, fast, suitable for large tables ;
-        %webout(OBJ,example2) * Object format, easier to work with ;
-        %webout(CLOSE)
-    ;;;;
-    %ms_createwebservice(path=/Public/app/common,name=appInit,code=ft15f001)
-
-  </code>
-
-  For more examples of using these web services with the SASjs Adapter, see:
-  https://github.com/sasjs/adapter#readme
-
-  @param [in] path= (0) The full SASjs Drive path in which to create the service
-  @param [in] name= Stored Program name
-  @param [in] desc= The description of the service (not implemented yet)
-  @param [in] precode= Space separated list of filerefs, pointing to the code
-    that needs to be attached to the beginning of the service (optional)
-  @param [in] code= (ft15f001) Space seperated fileref(s) of the actual code to
-    be added
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-
-  <h4> SAS Macros </h4>
-  @li ms_createfile.sas
-  @li mf_getuser.sas
-  @li mf_getuniquefileref.sas
-  @li mp_abort.sas
-
-  <h4> Related Files </h4>
-  @li ms_createwebservice.test.sas
-
-  @version 9.2
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 93}
-**/
-
 %macro ms_createwebservice(path=0
     ,name=initService
     ,precode=
@@ -24201,11 +16189,6 @@ options &optval;
 %if "%substr(&path,%length(&path),1)" = "/" %then
   %let path=%substr(&path,1,%length(&path)-1);
 
-/**
-  * Add webout macro
-  * These put statements are auto generated - to change the macro, change the
-  * source (ms_webout) and run `build.py`
-  */
 %local sasjsref;
 %let sasjsref=%mf_getuniquefileref();
 data _null_;
@@ -24331,13 +16314,7 @@ data _null_;
   put '  %else %if &engine=DATASTEP %then %do; ';
   put '    %datastep: ';
   put '    %if &fmt=Y %then %do; ';
-  put '      /** ';
-  put '        * Extract format definitions ';
-  put '        * First, by getting library locations from dictionary.formats ';
-  put '        * Then, by exporting the width using proc format ';
-  put '        * Cannot use maxw from sashelp.vformat as not always populated ';
-  put '        * Cannot use fmtinfo() as not supported in all flavours ';
-  put '        */ ';
+  put '      ';
   put '      %let tmpds1=%substr(fmtsum%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
   put '      %let tmpds2=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
   put '      %let tmpds3=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
@@ -24824,30 +16801,6 @@ run;
 %put ;%put ;%put ;%put ;%put ;%put ;
 
 %mend ms_createwebservice;
-/**
-  @file
-  @brief Deletes a file from SASjs Drive
-  @details Deletes a file from SASjs Drive, if it exists.
-
-  Example:
-
-      filename stpcode temp;
-      data _null_;
-        file stpcode;
-        put '%put hello world;';
-      run;
-      %ms_createfile(/some/stored/program.sas, inref=stpcode)
-
-      %ms_deletefile(/some/stored/program.sas)
-
-  @param [in] driveloc The full path to the file in SASjs Drive
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-**/
-
 %macro ms_deletefile(driveloc
     ,mdebug=0
   );
@@ -24872,25 +16825,6 @@ run;
 filename &headref clear;
 
 %mend ms_deletefile;
-/**
-  @file
-  @brief Gets a file from SASjs Drive
-  @details Fetches a file on SASjs Drive and stores it in the output fileref.
-
-  Example:
-
-      %ms_getfile(/Public/app/dc/services/public/settings.sas, outref=myfile)
-
-  @param [in] driveloc The full path to the file in SASjs Drive
-  @param [out] outref= (msgetfil) The fileref to contain the file.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-
-**/
-
 %macro ms_getfile(driveloc
     ,outref=msgetfil
     ,mdebug=0
@@ -24922,43 +16856,6 @@ filename &binaryfref clear;
 filename &headref clear;
 
 %mend ms_getfile;
-/**
-  @file
-  @brief Fetches the list of groups from SASjs Server
-  @details Fetches all groups, or the groups for a particular user.  When both
-  user and uid are provided, user takes precedence.  GROUPURI is the API group
-  uid, not the legacy numeric groupid.  Desktop mode returns a synthetic group
-  with GROUPURI=1, GROUPNAME=SYSUSERID and a desktop description.
-
-  A failed HTTP request raises a failure and leaves an empty output dataset,
-  except that a missing user returns no groups. Empty group arrays produce an
-  empty dataset with the model. Descriptions longer than 256 bytes are
-  truncated to fit GROUPDESC.
-
-  Example:
-
-      %ms_getgroups(outds=work.groups)
-      %ms_getgroups(user=James,outds=work.groups)
-      %ms_getgroups(uid=1,outds=work.groups)
-
-  @param [in] mdebug= (0) Set to 1 to enable HTTP debug messages
-  @param [in] user= (0) Username used to filter groups
-  @param [in] uid= (0) User uid used to filter groups
-  @param [out] outds= (work.ms_getgroups) Dataset with exactly GROUPURI,
-    GROUPNAME and GROUPDESC, all character length 256.
-
-  <h4> SAS Macros </h4>
-  @li mddl_getgroups.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-
-  <h4> Related Files </h4>
-  @li ms_creategroup.sas
-  @li ms_getgroups.test.sas
-
-**/
 %macro ms_getgroups(user=0,uid=0,outds=work.ms_getgroups,mdebug=0);
 %local fref0 fref1 libref optval url table dsid rc schema;
 
@@ -25056,50 +16953,6 @@ libname &libref clear;
 filename &fref0 clear;
 filename &fref1 clear;
 %mend ms_getgroups;
-/**
-  @file
-  @brief Fetches the list of users from SASjs Server
-  @details Fetches the list of users from SASjs Server and writes them to an
-  output dataset.  Can also be filtered, for a particular group.
-
-  Example:
-
-      %ms_getusers(outds=userlist)
-
-  Filtering for a group by group name:
-
-      %ms_getusers(outds=work.groupmembers, group=GROUPNAME)
-
-  Filtering for a group by group id:
-
-      %ms_getusers(outds=work.groupmembers, gid=1)
-
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [in] group= (0) Set to a group name to filter members for that group
-  @param [in] gid= (0) Set to a group id to filter members for that group
-  @param [out] outds= (work.ms_getusers) This output dataset will contain the
-    list of user accounts. Format:
-|DISPLAYNAME:$60.|USERNAME:$30.|ID:best.|
-|---|---|---|
-|`Super Admin `|`secretuser `|`1`|
-|`Sabir Hassan`|`sabir`|`2`|
-|`Mihajlo Medjedovic `|`mihajlo `|`3`|
-|`Ivor Townsend `|`ivor `|`4`|
-|`New User `|`newuser `|`5`|
-
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mp_abort.sas
-
-  <h4> Related Files </h4>
-  @li ms_createuser.sas
-  @li ms_getgroups.sas
-  @li ms_getusers.test.sas
-
-**/
-
 %macro ms_getusers(
   outds=work.ms_getusers,
   group=0,
@@ -25204,53 +17057,6 @@ options &optval;
 %end;
 
 %mend ms_getusers;
-/**
-  @file
-  @brief Executes a SASjs Server Stored Program
-  @details Runs a Stored Program (using POST method) and extracts the webout and
-  log from the response JSON.
-
-  Example:
-
-      %ms_runstp(/some/stored/program
-        ,debug=131
-        ,outref=weboot
-      )
-
-  @param [in] pgm The full path to the Stored Program in SASjs Drive (_program
-    parameter)
-  @param [in] debug= (131) The value to supply to the _debug URL parameter
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [in] inputparams=(_null_) A dataset containing name/value pairs in the
-    following format:
-    |name:$32|value:$10000|
-    |---|---|
-    |stpmacname|some value|
-    |mustbevalidname|can be anything, oops, %abort!!|
-  @param [in] inputfiles= (_null_) A dataset containing fileref/name/filename in
-    the following format:
-    |fileref:$8|name:$32|filename:$256|
-    |---|---|--|
-    |someref|some_name|some_filename.xls|
-    |fref2|another_file|zyx_v2.csv|
-
-  @param [out] outref= (outweb) The output fileref to contain the response JSON
-    (will be created using temp engine)
-  @param [out] outlogds= (_null_) Set to the name of a dataset to contain the
-    log. Table format:
-    |line:$2000|
-    |---|
-    |log line 1|
-    |log line 2|
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-  @li mp_chop.sas
-
-**/
-
 %macro ms_runstp(pgm
     ,debug=131
     ,inputparams=_null_
@@ -25420,56 +17226,6 @@ options &optval;
   filename &mainref;
 %end;
 %mend ms_runstp;
-/**
-  @file
-  @brief Will execute a SASjs web service on SASjs Server
-  @details Prepares the input files and retrieves the resulting datasets from
-  the response JSON.
-
-  @param [in] program The Stored Program endpoint to test
-  @param [in] inputfiles=(0) A list of space seperated fileref:filename pairs as
-    follows:
-        inputfiles=inref:filename inref2:filename2
-  @param [in] inputdatasets= (0) All datasets in this space seperated list are
-    converted into SASJS-formatted CSVs (see mp_ds2csv.sas) files and added to
-    the list of `inputfiles` for ingestion.  The dataset will be sent with the
-    same name (no need for a colon modifier).
-  @param [in] inputparams=(0) A dataset containing name/value pairs in the
-    following format:
-    |name:$32|value:$1000|
-    |---|---|
-    |stpmacname|some value|
-    |mustbevalidname|can be anything, oops, %abort!!|
-
-  @param [in] debug= (131) The _debug value to send to the STP. The response
-    log is returned when the value is 131 or above, which outlogds depends on.
-  @param [in] mdebug= (0) Set to 1 to provide macro debugging (this macro)
-  @param [out] outlib= (0) Output libref to contain the final tables.  Set to
-    0 if the service output is not in JSON format.
-  @param [out] outref= (0) Output fileref to create, to contain the full _webout
-    response.
-  @param [out] outlogds= (_null_) Set to the name of a dataset to contain the
-    log. Table format:
-    |line:$2000|
-    |---|
-    |log line 1|
-    |log line 2|
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mp_chop.sas
-  @li mp_ds2csv.sas
-  @li ms_runstp.sas
-
-  <h4> Related Programs </h4>
-  @li mx_execute.sas
-
-  @version 9.4
-  @author Allan Bowe
-
-**/
-
 %macro ms_testservice(program,
   inputfiles=0,
   inputdatasets=0,
@@ -25562,56 +17318,6 @@ run;
 %end;
 
 %mend ms_testservice;
-/**
-  @file
-  @brief Triggers a SASjs Server STP using the /SASjsApi/stp/trigger endpoint
-  @details Triggers the STP and returns the sessionId
-
-  Example:
-
-      %ms_triggerstp(/some/stored/program
-        ,debug=131
-        ,outds=work.myresults
-      )
-
-  @param [in] pgm The full path to the Stored Program in SASjs Drive (_program
-    parameter)
-  @param [in] debug= (131) The value to supply to the _debug URL parameter
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [in] inputparams=(_null_) A dataset containing name/value pairs in the
-    following format:
-    |name:$32|value:$10000|
-    |---|---|
-    |stpmacname|some value|
-    |mustbevalidname|can be anything, oops, %abort!!|
-  @param [in] inputfiles= (_null_) A dataset containing fileref/name/filename in
-    the following format:
-    |fileref:$8|name:$32|filename:$256|
-    |---|---|--|
-    |someref|some_name|some_filename.xls|
-    |fref2|another_file|zyx_v2.csv|
-  @param [in] expiresaftermins= (15) The number of minutes to retain the session
-    folder after the session ends.
-
-  @param [out] outds= (work.ms_triggerstp) Set to the name of a dataset to
-  contain the sessionId. If this dataset already exists, and contains the
-  sessionId, it will be appended to.
-  Format:
-    |sessionId:$36|
-    |---|
-    |20241028074744-54132-1730101664824|
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-  @li mp_dropmembers.sas
-  @li mf_nobs.sas
-
-  @sasjslint {"maxLineLength": 83}
-**/
-
 %macro ms_triggerstp(pgm
     ,debug=131
     ,inputparams=_null_
@@ -25794,59 +17500,6 @@ run;
   %end;
 
 %mend ms_triggerstp;
-/**
-  @file
-  @brief Send data to/from sasjs/server
-  @details This macro should be added to the start of each web service,
-  **immediately** followed by a call to:
-
-        %ms_webout(FETCH)
-
-    This will read all the input data and create same-named SAS datasets in the
-    WORK library.  You can then insert your code, and send data back using the
-    following syntax:
-
-        data some datasets; * make some data ;
-          retain some columns;
-        run;
-
-        %ms_webout(OPEN)
-        %ms_webout(ARR,some)  * Array format, fast, suitable for large tables ;
-        %ms_webout(OBJ,datasets) * Object format, easier to work with ;
-        %ms_webout(CLOSE)
-
-
-  @param [in] action Either FETCH, OPEN, ARR, OBJ or CLOSE
-  @param [in] ds The dataset to send back to the frontend
-  @param [out] dslabel= value to use instead of table name for sending to JSON
-  @param [in] fmt= (N) Setting Y converts all vars to their formatted values
-  @param [out] fref= (_webout) The fileref to which to write the JSON
-  @param [in] missing= (NULL) Special numeric missing values can be sent as NULL
-    (eg `null`) or as STRING values (eg `".a"` or `".b"`)
-  @param [in] showmeta= (N) Set to Y to output metadata alongside each table,
-    such as the column formats and types.  The metadata is contained inside an
-    object with the same name as the table but prefixed with a dollar sign - ie,
-    `,"$tablename":{"formats":{"col1":"$CHAR1"},"types":{"COL1":"C"}}`
-  @param [in] workobs= (0) When set to a positive integer, will create a new
-    output object (WORK) which contains this number of observations from all
-    tables in the WORK library.
-  @param [in] maxobs= (MAX) Provide an integer to limit the number of input rows
-    that should be converted to output JSON
-
-  <h4> SAS Macros </h4>
-  @li mf_getuser.sas
-  @li mp_jsonout.sas
-  @li mfs_httpheader.sas
-
-  <h4> Related Macros </h4>
-  @li mv_webout.sas
-  @li mm_webout.sas
-
-  @version 9.3
-  @author Allan Bowe
-
-**/
-
 %macro ms_webout(action,ds,dslabel=,fref=_webout,fmt=N,missing=NULL
   ,showmeta=N,maxobs=MAX,workobs=0
 );
@@ -26025,37 +17678,6 @@ run;
 %end;
 
 %mend ms_webout;
-/**
-  @file
-  @brief Checks whether a file exists in SAS Drive
-  @details Returns 1 if the file exists, and 0 if it doesn't.  Works by
-  attempting to assign a fileref with the filesrvc engine.  When the file is
-  not found the filename function sets syscc to a non zero value, so the macro
-  resets syscc to zero and returns 0.
-
-  A non zero syscc on entry means an earlier step has already failed.  The macro
-  logs a %str(ERR)OR: line and returns 0 without touching syscc, so a caller
-  comparing the result against 1 or 0 stays valid, and can tell this case from a
-  genuine miss by checking syscc, which a miss resets to zero.
-
-  Usage:
-
-      %put %mfv_existfile(/does/exist.txt);
-      %put %mfv_existfile(/does/not/exist.txt);
-
-  @param [in] filepath The full path to the file on SAS drive
-    (eg /Public/myfile.txt)
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-  <h4> Related Macros </h4>
-  @li mfv_existfolder.sas
-
-  @version 3.5
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe/)
-**/
-
 %macro mfv_existfile(filepath
 )/*/STORE SOURCE*/;
 
@@ -26082,36 +17704,6 @@ run;
   %end;
 
 %mend mfv_existfile;
-/**
-  @file
-  @brief Checks whether a folder exists in SAS Drive
-  @details Returns 1 if the folder exists, and 0 if it doesn't.  Works by
-  attempting to assign a fileref with the filesrvc engine.  When the folder is
-  not found the filename function sets syscc to a non zero value, so the macro
-  resets syscc to zero and returns 0.
-
-  A non zero syscc on entry means an earlier step has already failed.  The macro
-  logs a %str(ERR)OR: line and returns 0 without touching syscc, so a caller
-  comparing the result against 1 or 0 stays valid, and can tell this case from a
-  genuine miss by checking syscc, which a miss resets to zero.
-
-  Usage:
-
-      %put %mfv_existfolder(/does/exist);
-      %put %mfv_existfolder(/does/not/exist);
-
-  @param [in] path The path to the folder on SAS drive
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-  <h4> Related Macros </h4>
-  @li mfv_existfile.sas
-
-  @version 3.5
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe/)
-**/
-
 %macro mfv_existfolder(path
 )/*/STORE SOURCE*/;
 
@@ -26137,32 +17729,6 @@ run;
   %end;
 
 %mend mfv_existfolder;
-/**
-  @file mfv_existsashdat.sas
-  @brief Checks whether a CAS sashdat dataset exists in persistent storage.
-  @details Can be used in open code, eg as follows:
-
-      %if %mfv_existsashdat(libds=casuser.sometable) %then %put  yes it does!;
-
-  The function uses `dosubl()` to run the `table.fileinfo` action, for the
-  specified library, filtering for `*.sashdat` tables.
-
-  Results are cached in a WORK table (&outprefix._&lib).  If that table
-  already exists it is queried directly to avoid the dosubl() overhead.
-  To force a rescan, use a new `&outprefix` value or delete the cache
-  table before calling.
-
-  @param [in] libds library.dataset
-  @param [out] outprefix= (work.mfv_existsashdat)
-    Used to store current HDATA tables to improve subsequent query performance.
-    This reference is a prefix and is converted to `&prefix._{libref}`
-
-  @return output returns 1 or 0
-
-  @version 0.2
-  @author Mathieu Blauw
-**/
-
 %macro mfv_existsashdat(libds,outprefix=work.mfv_existsashdat);
 %local rc dsid name lib ds;
 %let lib=%upcase(%scan(&libds,1,'.'));
@@ -26196,23 +17762,6 @@ run;
 %else 0;
 
 %mend mfv_existsashdat;
-/**
-  @file mfv_getcaslib.sas
-  @brief Returns the CAS caslib name for a given SAS libref
-  @details Pure macro function.  Reads sashelp.vlibnam and returns
-    the sysvalue where sysname='Caslib' for the given libref.  This
-    is useful when the caslib name and libref name may differ.
-
-    Usage:
-
-        %put %mfv_getcaslib(lib=PUBLIC);
-
-  @param [in] lib SAS libref for which to return the CAS caslib name
-
-  @return Returns the CAS caslib name, or empty string if not found
-
-**/
-
 %macro mfv_getcaslib(lib);
 
 %local dsid rc result;
@@ -26233,31 +17782,6 @@ run;
 &result
 
 %mend mfv_getcaslib;
-/**
-  @file
-  @brief Returns the path of a folder from the URI
-  @details Makes use of the SYSMSG() ER8OR response, which resolves the uri,
-  seemingly without entering an er8or state.
-
-  Usage:
-
-      %mv_createfolder(path=/public/demo)
-      %let uri=%mfv_getpathuri(/public/demo);
-      %put %mfv_getfolderpath(&uri);
-
-  Notice above the new path has an uppercase P - the correct path.
-
-  @param [in] uri The uri of the folder -eg /folders/folders/xxxx)
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-  <h4> Related Macros </h4>
-  @li mfv_getpathuri.sas
-
-  @version 4
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe/)
-**/
 %macro mfv_getfolderpath(uri
 )/*/STORE SOURCE*/;
 
@@ -26286,37 +17810,6 @@ run;
   %end;
 
 %mend mfv_getfolderpath ;
-/**
-  @file
-  @brief Returns the uri of a file or folder
-  @details The automatic variable `_FILESRVC_[fref]_URI` is used after assigning
-  a fileref using the filesrvc engine.  If the path does not exist the macro
-  prints a note, returns nothing, and resets syscc to zero.
-
-  A non zero syscc on entry means an earlier step has already failed.  The macro
-  logs a %str(ERR)OR: line and returns an empty uri without touching syscc, so a
-  caller that tests the uri for blankness sees no path, and the failure stays
-  visible in syscc.
-
-  Usage:
-
-      %put %mfv_getpathuri(/Public/folder/file.txt);
-      %put %mfv_getpathuri(/Public/folder);
-
-  @param [in] filepath The full path to the file on SAS drive
-    (eg /Public/myfile.txt)
-
-  <h4> SAS Macros </h4>
-  @li mf_getuniquefileref.sas
-
-  <h4> Related Macros </h4>
-  @li mfv_existfile.sas
-  @li mfv_existfolder.sas
-
-  @version 3.5
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe/)
-**/
-
 %macro mfv_getpathuri(filepath
 )/*/STORE SOURCE*/;
 
@@ -26344,37 +17837,6 @@ run;
   %end;
 
 %mend mfv_getpathuri;
-/**
-  @file mv_castabload.sas
-  @brief Checks if a CAS table is loaded; if not, loads and promotes it
-  @details Runs in SPRE against an active CAS session.  Accepts a
-    SAS libref, derives the CAS caslib and session UUID from
-    sashelp.vlibnam, then checks whether the table is already
-    in-memory.  If not, locates the owning CAS server via the
-    casManagement REST API, queries the table endpoint to discover
-    the source file and caslib, then loads and promotes the table.
-
-    A CAS session must already be established by the caller, eg:
-
-        cas mysess;
-        libname mylib cas caslib=Public;
-        %mv_castabload(lib=mylib, table=BASEBALL)
-
-  @param [in] lib=    SAS libref for the CAS caslib
-  @param [in] table=  Name of the CAS table to load
-  @param [in] mdebug= (0) Set to 1 to enable verbose logging:
-                        - echoes resolved parameters
-                        - prints tableExists result
-                        - enables mprint/notes during PROC calls
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mp_abort.sas
-
-**/
-
 %macro mv_castabload(
     lib=
     ,table=
@@ -26551,37 +18013,6 @@ quit;
 %end;
 
 %mend mv_castabload;
-/**
-  @file mv_castabsave.sas
-  @brief Saves an in-memory CAS table back to persistent storage
-  @details Runs in SPRE against an active CAS session.  Accepts a
-    SAS libref, derives the CAS caslib and session UUID from
-    sashelp.vlibnam, locates the owning CAS server via the
-    casManagement REST API, then queries the table endpoint to
-    discover the original source file and saves back to that path.
-    CASUTIL infers the file type from the output file extension.
-
-    A CAS session must already be established by the caller, eg:
-
-        cas mysess;
-        libname mylib cas caslib=Public;
-        %mv_castabsave(lib=mylib, table=BASEBALL)
-
-  @param [in] lib=    SAS libref for the CAS caslib
-  @param [in] table=  Name of the in-memory CAS table to save
-  @param [in] mdebug= (0) Set to 1 to enable verbose logging:
-                        - echoes resolved parameters
-                        - prints HTTP response body
-                        - enables mprint/notes during PROC calls
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mp_abort.sas
-
-**/
-
 %macro mv_castabsave(
     lib=
     ,table=
@@ -26743,85 +18174,6 @@ quit;
 %end;
 
 %mend mv_castabsave;
-/**
-  @file
-  @brief Creates a file in SAS Drive using the API method
-  @details Creates a file in SAS Drive using the API interface.
-  If the parent folder does not exist, it is created.
-  The API approach is more flexible than using the filesrvc engine of the
-  filename statement, as it provides more options.
-
-  SAS docs:  https://developer.sas.com/rest-apis/files/createNewFile
-
-  Usage:
-
-      filename myfile temp;
-      data _null_;
-        file myfile;
-        put 'something';
-      run;
-      %mv_createfile(path=/Public/temp,name=newfile.txt,inref=myfile)
-
-  The macro also supports find & replace (used by the SASjs Streaming App
-  build program).  This allows one string to be replaced by another at the
-  point at which the file is created.  This is done by passing in the NAMES of
-  the macro variables containing the values to be swapped, eg:
-
-      filename fref temp;
-      data _null_;
-        file fref;
-        put 'whenever life gets you down, Mrs Brown..';
-      run;
-      %let f=Mrs Brown;
-      %let r=just remember that you're standing on a planet that's evolving;
-      %mv_createfile(path=/Public,name=life.md,inref=fref,fin,swap=f r)
-
-
-  @param [in] path= The parent (SAS Drive) folder in which to create the file
-  @param [in] name= The name of the file to be created
-  @param [in] inref= The fileref pointing to the file to be uploaded
-  @param [in] intype= (BINARY) The type of the input data.  Valid values:
-    @li BINARY File is copied byte for byte using the mp_binarycopy.sas macro.
-    @li BASE64 File will be first decoded using the mp_base64.sas macro, then
-      loaded byte by byte to SAS Drive.
-  @param [in] contentdisp= (attchment) Content Disposition. Example values:
-    @li inline
-    @li attachment
-  @param [in] ctype= (0) The actual MIME type of the file (if blank will be
-    determined based on file extension))
-  @param [in] access_token_var= The global macro variable to contain the access
-    token, if using authorization_code grant type.
-  @param [in] grant_type= (sas_services) Valid values are:
-    @li password
-    @li authorization_code
-    @li sas_services
-  @param [in] force= (YES) Will overwrite (delete / recreate) files by default.
-    Set to NO to abort if a file already exists in that location.
-  @param pin] swap= (0) Provide two macro variable NAMES that contain the values
-    to be swapped, eg swap=find replace (see also the example above)
-  @param [out] outds= (_null_) Output dataset with the uri of the new file
-
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mf_isblank.sas
-  @li mf_mimetype.sas
-  @li mfv_getpathuri.sas
-  @li mp_abort.sas
-  @li mp_base64copy.sas
-  @li mp_replace.sas
-  @li mv_createfolder.sas
-  @li mv_getviyafileextparms.sas
-  @li mf_getuniquelibref.sas
-
-  <h4> Related Macros</h4>
-  @li mv_createfile.sas
-
-**/
-
 %macro mv_createfile(path=
     ,name=
     ,inref=
@@ -27081,41 +18433,6 @@ run;
 )
 
 %mend mv_createfile;
-/**
-  @file mv_createfolder.sas
-  @brief Creates a viya folder if that folder does not already exist
-  @details Creates a viya folder by checking if each parent folder exists, and
-  recursively creating children if needed.
-  Usage:
-
-      %mv_createfolder(path=/Public)
-
-
-  @param [in] path= The full path of the folder to be created
-  @param [in] access_token_var= The global macro variable to contain the access
-    token, if using authorization_code grant type.
-  @param [in] grant_type= (sas_services) Valid values are:
-    @li password
-    @li authorization_code
-    @li sas_services
-
-  @param [in] mdebug=(0) set to 1 to enable DEBUG messages
-  @param [out] outds=(_null_) Optionally create an output dataset which will
-    contain the uri (self_uri) of the created (and parent) folder.
-
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_isblank.sas
-  @li mfv_getpathuri.sas
-  @li mf_getplatform.sas
-  @li mfv_existfolder.sas
-
-
-**/
-
 %macro mv_createfolder(path=
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -27298,74 +18615,6 @@ options noquotelenmax;
   msg=Cannot leave &sysmacroname with syscc=&syscc
 )
 %mend mv_createfolder;
-/**
-  @file
-  @brief Creates a Viya Job
-  @details
-  Code is passed in as one or more filerefs.
-
-      %* Step 1 - compile macros ;
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* Step 2 - Create some SAS code and add it to a job;
-      filename ft15f001 temp;
-      parmcards4;
-          data some_code;
-            set sashelp.class;
-          run;
-      ;;;;
-      %mv_createjob(path=/Public/app/sasjstemp/jobs/myjobs,name=myjob)
-
-  The path to the job will then be shown in the log, eg as follows:
-
-  ![viya job location](https://i.imgur.com/XRUDHgA.png)
-
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mv_createfolder.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getplatform.sas
-  @li mf_isblank.sas
-  @li mv_deletejes.sas
-
-  @param [in] path= The full path (on SAS Drive) where the job will be created
-  @param [in] name= The name of the job
-  @param [in] desc= (Created by the mv_createjob.sas macro) The job description
-  @param [in] precode= ()
-    Space separated list of filerefs, pointing to the code that
-    needs to be attached to the beginning of the job
-  @param [in] code= (ft15f001) Fileref(s) of the actual code to be added
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    Global macro variable containing the access token
-  @param [in] grant_type= (sas_services) Valid values:
-    @li sas_services
-    @li detect
-    @li authorization_code
-    @li password
-  @param [in] replace= (YES) select NO to avoid replacing any existing job
-  @param [in] addjesbeginendmacros= (false)
-    Relates to the `_addjesbeginendmacros` setting.
-    Normally this would always be false however due to a Viya bug
-    (https://github.com/sasjs/cli/issues/1229) this is now configurable.  Valid
-    values:
-    @li true
-    @li false
-    @li 0 - this will prevent the flag from being set (job will default to true)
-  @param [in] contextname= () Choose a specific context on which to run the Job.
-    Leave blank to use the default context.
-    From Viya 3.5 it is possible to configure a shared context - see
-https://go.documentation.sas.com/?docsetId=calcontexts&docsetTarget=n1hjn8eobk5pyhn1wg3ja0drdl6h.htm&docsetVersion=3.5&locale=en
-
-  @version VIYA V.03.04
-  @author [Allan Bowe](https://www.linkedin.com/in/allanbowe)
-
-  @sasjslint {"maxLineLength": 128}
-**/
-
 %macro mv_createjob(path=
     ,name=
     ,desc=Created by the mv_createjob.sas macro
@@ -27654,74 +18903,6 @@ run;
 %put &sysmacroname:;
 
 %mend mv_createjob;
-/**
-  @file
-  @brief Creates a JobExecution web service if it doesn't already exist
-  @details
-  Code is passed in as one or more filerefs.
-
-      %* Step 1 - compile macros ;
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* Step 2 - Create some code and add it to a web service;
-      filename ft15f001 temp;
-      parmcards4;
-          %webout(FETCH) %* fetch any tables sent from frontend;
-          %* do some sas, any inputs are now already WORK tables;
-          data example1 example2;
-            set sashelp.class;
-          run;
-          %* send data back;
-          %webout(OPEN)
-          %webout(ARR,example1) * Array format, fast, suitable for large tables;
-          %webout(OBJ,example2) * Object format, easier to work with ;
-          %webout(CLOSE)
-      ;;;;
-      %mv_createwebservice(path=/Public/app/common,name=appinit)
-
-
-  Notes:
-    To minimise postgres requests, output json is stored in a temporary file
-    and then sent to _webout in one go at the end.
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mv_createfolder.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getplatform.sas
-  @li mf_isblank.sas
-  @li mv_deletejes.sas
-
-  @param [in] path= The full path (on SAS Drive) where the service will be
-    created
-  @param [in] name= The name of the service
-  @param [in] desc= The description of the service
-  @param [in] precode= Space separated list of filerefs, pointing to the code
-    that needs to be attached to the beginning of the service
-  @param [in] code= Fileref(s) of the actual code to be added
-  @param [in] access_token_var= The global macro variable to contain the access
-    token
-  @param [in] grant_type= valid values are "password" or "authorization_code"
-    (unquoted). The default is authorization_code.
-  @param [in] replace=(YES) Select NO to avoid replacing any existing service in
-    that location
-  @param [in] adapter= the macro uses the sasjs adapter by default.  To use
-    another adapter, add a (different) fileref here.
-  @param [in] contextname= Choose a specific context on which to run the Job.
-    Leave blank to use the default context.  From Viya 3.5 it is possible to
-    configure a shared context - see
-https://go.documentation.sas.com/?docsetId=calcontexts&docsetTarget=n1hjn8eobk5pyhn1wg3ja0drdl6h.htm&docsetVersion=3.5&locale=en
-  @param [in] mdebug=(0) set to 1 to enable DEBUG messages
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  @sasjslint {"maxLineLength": 128}
-**/
-
 %macro mv_createwebservice(path=
     ,name=
     ,desc=Created by the mv_createwebservice.sas macro
@@ -27883,11 +19064,6 @@ data _null_;
   put string;
 run;
 
-/**
-  * Add webout macro
-  * These put statements are auto generated - to change the macro, change the
-  * source (mv_webout) and run `build.py`
-  */
 filename &adapter temp lrecl=3000;
 data _null_;
   file &adapter;
@@ -28012,13 +19188,7 @@ data _null_;
   put '  %else %if &engine=DATASTEP %then %do; ';
   put '    %datastep: ';
   put '    %if &fmt=Y %then %do; ';
-  put '      /** ';
-  put '        * Extract format definitions ';
-  put '        * First, by getting library locations from dictionary.formats ';
-  put '        * Then, by exporting the width using proc format ';
-  put '        * Cannot use maxw from sashelp.vformat as not always populated ';
-  put '        * Cannot use fmtinfo() as not supported in all flavours ';
-  put '        */ ';
+  put '      ';
   put '      %let tmpds1=%substr(fmtsum%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
   put '      %let tmpds2=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
   put '      %let tmpds3=%substr(cntl%sysfunc(compress(%sysfunc(uuidgen()),-)),1,32); ';
@@ -28652,42 +19822,6 @@ run;
 %put &url/SASJobExecution?_PROGRAM=&path/&name;
 
 %mend mv_createwebservice;
-/**
-  @file mv_deletefoldermember.sas
-  @brief Deletes an item in a Viya folder
-  @details If not executed in Studio 5+  will expect oauth token in a global
-  macro variable (default ACCESS_TOKEN).
-
-      filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %mv_createwebservice(path=/Public/test, name=blah)
-      %mv_deletejes(path=/Public/test, name=blah)
-
-
-  @param [in] path= ()
-    The full path of the folder containing the item to be deleted
-  @param [in] name= The name of the item to be deleted
-  @param [in] contenttype= The contenttype of the item, eg: file, jobDefinition
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= (sas_services)
-    valid values are "password" or "authorization_code" (unquoted).
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_isblank.sas
-
-  @sasjslint {"maxLineLength": 82}
-**/
-
 %macro mv_deletefoldermember(path=
     ,name=
     ,contenttype=
@@ -28792,58 +19926,12 @@ proc http method="DELETE" url="&base_uri&uri" &oauth_bearer;
 %if &grant_type=authorization_code %then %do;
       "Authorization"="Bearer &&&access_token_var"
 %end;
-      "Accept"="*/*";/**/
-run;
-%if &SYS_PROCHTTP_STATUS_CODE ne 204 %then %do;
-  data _null_; infile &fname2; input; putlog _infile_;run;
-  %mp_abort(mac=&sysmacroname
-    ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
-  )
-%end;
-%else %put &sysmacroname: &path/&name(&contenttype) successfully deleted;
-
-/* clear refs */
-filename &fname1 clear;
+      "Accept"="*/*";filename &fname1 clear;
 libname &libref1 clear;
 filename &fname1a clear;
 libname &libref1a clear;
 
 %mend mv_deletefoldermember;
-/**
-  @file
-  @brief Deletes a Viya Job, if it exists
-  @details If not executed in Studio 5+  will expect oauth token in a global
-  macro variable (default ACCESS_TOKEN).
-
-      filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %mv_createwebservice(path=/Public/test, name=blah)
-      %mv_deletejes(path=/Public/test, name=blah)
-
-
-  @param [in] path= ()
-    The full path of the folder containing the Job Execution Service
-  @param [in] name= The name of the Job Execution Service to be deleted
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= (sas_services)
-    Valid values are "password" or "authorization_code" (unquoted).
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_isblank.sas
-
-  @sasjslint {"maxLineLength": 82}
-**/
-
 %macro mv_deletejes(path=
     ,name=
     ,access_token_var=ACCESS_TOKEN
@@ -28946,58 +20034,12 @@ proc http method="DELETE" url="&uri" &oauth_bearer;
 %if &grant_type=authorization_code %then %do;
       "Authorization"="Bearer &&&access_token_var"
 %end;
-      "Accept"="*/*";/**/
-run;
-%if &SYS_PROCHTTP_STATUS_CODE ne 204 %then %do;
-  data _null_; infile &fname2; input; putlog _infile_;run;
-  %mp_abort(mac=&sysmacroname
-    ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
-  )
-%end;
-%else %put &sysmacroname: &path/&name deleted;
-
-/* clear refs */
-filename &fname1 clear;
+      "Accept"="*/*";filename &fname1 clear;
 libname &libref1 clear;
 filename &fname1a clear;
 libname &libref1a clear;
 
 %mend mv_deletejes;
-/**
-  @file
-  @brief Deletes a viya folder
-  @details If not running in Studo 5 +, will expect an oauth token in a global
-  macro variable (default ACCESS_TOKEN).
-
-      %mv_createfolder(path=/Public/test/blah)
-      %mv_deleteviyafolder(path=/Public/test)
-
-
-  @param [in] path= The full path of the folder to be deleted
-  @param [in] access_token_var= (ACCESS_TOKEN) The global macro variable to
-    contain the access token
-  @param [in] grant_type= (sas_services) Valid values are:
-    @li password
-    @li authorization_code
-    @li detect - will check if access_token exists, if not will use sas_services
-      if a SASStudioV session else authorization_code.  Default option.
-    @li sas_services - will use oauth_bearer=sas_services.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_existds.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_isblank.sas
-
-**/
-
 %macro mv_deleteviyafolder(path=
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -29086,78 +20128,12 @@ libname &libref1a JSON fileref=&fname1a;
       call execute('proc http method="DELETE" url='
       !!quote("&base_uri"!!trim(href))
       !!'; headers "Authorization"="Bearer &&&access_token_var" '
-      !!' "Accept"="*/*";run; /**/');
-  run;
-%end;
-
-%put &sysmacroname: perform the delete operation ;
-%local fname2;
-%let fname2=%mf_getuniquefileref();
-proc http method='DELETE' out=&fname2 &oauth_bearer
-    url=%unquote(%superq(href));
-    headers
-  %if &grant_type=authorization_code %then %do;
-            "Authorization"="Bearer &&&access_token_var"
-  %end;
-            'Accept'='*/*'; /**/
-run;
-%if &SYS_PROCHTTP_STATUS_CODE ne 204 %then %do;
-  data _null_; infile &fname2; input; putlog _infile_;run;
-  %mp_abort(mac=&sysmacroname
-    ,msg=%str(&SYS_PROCHTTP_STATUS_CODE &SYS_PROCHTTP_STATUS_PHRASE)
-  )
-%end;
-%else %put &sysmacroname: &path successfully deleted;
-
-%if &mdebug=0 %then %do;
-  /* clear refs */
-  filename &fname1 clear;
+      !!' "Accept"="*/*";run; *'; filename &fname1 clear;
   filename &fname2 clear;
   libname &libref1 clear;
 %end;
 
 %mend mv_deleteviyafolder;
-/**
-  @file mv_getclients.sas
-  @brief Get a list of Viya Clients
-  @details First, be sure you have an access token (which requires an app token).
-
-  Using the macros here:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  An administrator needs to set you up with an access code:
-
-      %mv_registerclient(outds=client)
-
-  Navigate to the url from the log (opting in to the groups) and paste the
-  access code below:
-
-      %mv_tokenauth(inds=client,code=wKDZYTEPK6)
-
-  Now we can run the macro!
-
-      %mv_getclients()
-
-  @param [out] outds= (work.mv_getclients)
-    The library.dataset to be created that contains the list of clients
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_loc.sas
-
-  @sasjslint {"maxLineLength": 102}
-**/
-
 %macro mv_getclients(outds=work.mv_getclients
 )/*/STORE SOURCE*/;
 
@@ -29217,53 +20193,6 @@ filename &fname1 clear;
 libname &libref1 clear;
 */
 %mend mv_getclients;
-/**
-  @file
-  @brief Gets a list of folder members (and ids) for a given root
-  @details Returns all members for a particular Viya folder.  Works at both root
-  level and below, and results are created in an output dataset.
-
-        %mv_getfoldermembers(root=/Public, outds=work.mymembers)
-
-  A root with nothing to list - an empty folder, or an answer that carries no
-  members link - still yields &outds, with the documented columns and zero rows.
-  A non-200 HTTP response aborts with the HTTP status rather than being
-  interpreted as an empty listing.
-
-
-  @param [in] root= (/) The path for which to return the list of folders
-  @param [out] outds= (work.mv_getfolders) The output dataset to create. Format:
-  |ordinal_root|ordinal_items|creationTimeStamp| modifiedTimeStamp|createdBy|modifiedBy|id| uri|added| type|name|description|
-  |---|---|---|---|---|---|---|---|---|---|---|---|
-  |1|1|2021-05-25T11:15:04.204Z|2021-05-25T11:15:04.204Z|allbow|allbow|4f1e3945-9655-462b-90f2-c31534b3ca47|/folders/folders/ed701ff3-77e8-468d-a4f5-8c43dec0fd9e|2021-05-25T11:15:04.212Z|child|my_folder_name|My folder Description|
-
-  @param [in] access_token_var= (ACCESS_TOKEN) The global macro variable to
-    contain the access token
-  @param [in] grant_type= (sas_services) Valid values are:
-    @li password
-    @li authorization_code
-    @li detect
-    @li sas_services
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_isblank.sas
-
-  <h4> Related Macros </h4>
-  @li mv_createfolder.sas
-  @li mv_deletefoldermember.sas
-  @li mv_deleteviyafolder.sas
-  @li mv_getfoldermembers.test.sas
-
-  @sasjslint {"maxLineLength": 230}
-**/
-
 %macro mv_getfoldermembers(root=/
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -29449,63 +20378,6 @@ filename &fname1 clear;
 libname &libref1 clear;
 
 %mend mv_getfoldermembers;
-/**
-  @file mv_getgroupmembers.sas
-  @brief Creates a dataset with a list of group members
-  @details First, be sure you have an access token (which requires an app token)
-
-  Using the macros here:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Now we can run the macro!
-
-      %mv_getgroupmembers(All Users)
-
-  The output contains exactly these member columns on every path:
-
-      version num(8),
-      id char(256),
-      name char(256),
-      providerId char(32),
-      type char(32)
-
-  Other identities API fields and JSON engine ordinal columns are not included.
-  `type` is the member type (user or group). A group with no members, and a
-  group id the server does not know, return these columns with zero rows.
-
-  Output schema change: callers that used `implicit`, `ordinal_root`,
-  `ordinal_items`, or other API fields must stop relying on those columns.
-  Obtain needed additional information from the appropriate identities API;
-  JSON ordinals are engine-generated metadata.
-
-  @param [in] group Group id for which to return group members
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= (sas_services)
-    valid values are "password" or "authorization_code" (unquoted).
-  @param [out] outds= (work.viyagroupmembers)
-    The library.dataset to be created that contains the list of members
-
-  id and name are declared at $256, the longest active directory can hold for
-  a display name or a SAM account name.  The $43 they used to carry truncated
-  anything longer, and a truncation fails the step on some platforms.
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_existvar.sas
-
-**/
-
 %macro mv_getgroupmembers(group
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -29595,46 +20467,6 @@ run;
 filename &fname1 clear;
 
 %mend mv_getgroupmembers;
-/**
-  @file mv_getgroups.sas
-  @brief Creates a dataset with a list of viya groups
-  @details Returns exactly GROUPURI, GROUPNAME and GROUPDESC, all character
-  variables of length 256. They contain the Viya group ID, name and description
-  respectively. An empty response returns the same columns with zero rows.
-  Values exceeding 256 bytes cause failure rather than being truncated.
-  The request returns at most 10000 groups.
-
-  First, load the macros:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Next, execute:
-
-      %mv_getgroups(outds=work.groups)
-
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= (sas_services)
-    valid values are "password" or "authorization_code" (unquoted).
-  @param [out] outds= (work.viyagroups)
-    The library.dataset to be created that contains the list of groups
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mddl_getgroups.sas
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
-
-**/
-
 %macro mv_getgroups(access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
     ,outds=work.viyagroups
@@ -29752,44 +20584,6 @@ filename &fname1 clear;
 libname &libref1 clear;
 
 %mend mv_getgroups;
-/**
-  @file
-  @brief Extract the source code from a SAS Viya Job
-  @details Extracts the SAS code from a Job into a fileref or physical file.
-  Example:
-
-      %mv_getjobcode(
-        path=/Public/jobs
-        ,name=some_job
-        ,outfile=/tmp/some_job.sas
-      )
-
-  @param [in] access_token_var= The global macro variable to contain the access
-    token
-  @param [in] grant_type= valid values:
-    @li password
-    @liauthorization_code
-    @li detect - will check if access_token exists, if not will use sas_services
-      if a SASStudioV session else authorization_code.  Default option.
-    @li  sas_services - will use oauth_bearer=sas_services
-  @param [in] path= The SAS Drive path of the job
-  @param [in] name= The name of the job
-  @param [in] mdebug=(0) set to 1 to enable DEBUG messages
-  @param [out] outref=(0) A fileref to which to write the source code (will be
-    created with a TEMP engine)
-  @param [out] outfile=(0) A file to which to write the source code
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mv_getfoldermembers.sas
-
-**/
-
 %macro mv_getjobcode(outref=0,outfile=0
     ,name=0,path=0
     ,contextName=SAS Job Execution compute context
@@ -29982,100 +20776,6 @@ run;
 %end;
 
 %mend mv_getjobcode;
-/**
-  @file
-  @brief Extract the log from a completed SAS Viya Job
-  @details Extracts log from a Viya job and writes it out to a fileref.
-
-  To query the job, you need the URI.  Sample code for achieving this
-  is provided below.
-
-  ## Example
-
-      %* First, compile the macros;
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* Next, create a job (in this case, a web service);
-      filename ft15f001 temp;
-      parmcards4;
-        data ;
-          rand=ranuni(0)*1000;
-          do x=1 to rand;
-            y=rand*4;
-            output;
-          end;
-        run;
-        proc sort data=&syslast
-          by descending y;
-        run;
-      ;;;;
-      %mv_createwebservice(path=/Public/temp,name=demo)
-
-      %* Execute it;
-      %mv_jobexecute(path=/Public/temp
-        ,name=demo
-        ,outds=work.info
-      )
-
-      %* Wait for it to finish;
-      data work.info;
-        set work.info;
-        where method='GET' and rel='state';
-      run;
-      %mv_jobwaitfor(ALL,inds=work.info,outds=work.jobstates)
-
-      %* and grab the uri;
-      data _null_;
-        set work.jobstates;
-        call symputx('uri',uri);
-      run;
-
-      %* Finally, fetch the log;
-      %mv_getjoblog(uri=&uri,outref=mylog)
-
-  This macro is used by the mv_jobwaitfor.sas macro, which is generally a more
-  convenient way to wait for the job to finish before fetching the log.
-
-  If the remote session calls `endsas` then it is not possible to get the log
-  from the provided uri, and so the log from the parent session is fetched
-  instead.  This happens for a 400 response, eg below:
-
-      ErrorResponse[version=2,status=400,err=5113,id=,message=The session
-      requested is currently in a failed or stopped state.,detail=[path:
-      /compute/sessions/LONGURI-ses0006/jobs/LONGURI/log/content, traceId: 63
-      51aa617d01fd2b],remediation=Correct the errors in the session request,
-      and create a new session.,targetUri=<null>,errors=[],links=[]]
-
-  @param [in] access_token_var= The global macro variable to contain the access
-    token
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-  @param [in] grant_type= valid values:
-    @li password
-    @li authorization_code
-    @li detect - will check if access_token exists, if not will use sas_services
-      if a SASStudioV session else authorization_code.  Default option.
-    @li sas_services - will use oauth_bearer=sas_services.
-  @param [in] uri= The uri of the running job for which to fetch the status,
-    in the format `/jobExecution/jobs/$UUID` (unquoted).
-  @param [out] outref= The output fileref to which to APPEND the log (is always
-  appended).
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_existvar.sas
-  @li mf_getplatform.sas
-  @li mf_existfileref.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-
-  @sasjslint {"maxLineLength": 118}
-**/
-
 %macro mv_getjoblog(uri=0,outref=0
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -30303,7 +21003,7 @@ libname &libref2 JSON fileref=&fname2;
 data _null_;
   file &outref mod;
   if _n_=1 then do;
-    put "/** SASJS Viya Job Log Extract start: &uri **/";
+    put "";
   end;
   set &libref2..items end=last;
   %if &mdebug=1 %then %do;
@@ -30311,7 +21011,7 @@ data _null_;
   %end;
   put line;
   if last then do;
-    put "/** SASJS Viya Job Log Extract end: &uri **/";
+    put "";
   end;
 run;
 
@@ -30326,105 +21026,6 @@ run;
   %put _local_;
 %end;
 %mend mv_getjoblog;
-
-/**
-  @file
-  @brief Extract the result from a completed SAS Viya Job
-  @details Extracts result from a Viya job and writes it out to a fileref
-  and/or a JSON-engine library.
-
-  To query the job, you need the URI.  Sample code for achieving this
-  is provided below.
-
-  ## Example
-
-  First, compile the macros:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Next, create a job (in this case, a web service):
-
-      filename ft15f001 temp;
-      parmcards4;
-        data test;
-          rand=ranuni(0)*1000;
-          do x=1 to rand;
-            y=rand*4;
-            output;
-          end;
-        run;
-        proc sort data=&syslast
-          by descending y;
-        run;
-        %webout(OPEN)
-        %webout(OBJ, test)
-        %webout(CLOSE)
-      ;;;;
-      %mv_createwebservice(path=/Public/temp,name=demo)
-
-  Execute it:
-
-      %mv_jobexecute(path=/Public/temp
-        ,name=demo
-        ,outds=work.info
-      )
-
-  Wait for it to finish, and grab the uri:
-
-      data _null_;
-        set work.info;
-        if method='GET' and rel='self';
-        call symputx('uri',uri);
-      run;
-
-  Finally, fetch the result (In this case, WEBOUT):
-
-      %mv_getjobresult(uri=&uri,result=WEBOUT_JSON,outref=myweb,outlib=myweblib)
-
-
-  @param [in] access_token_var= The global macro variable containing the access
-    token
-  @param [in] mdebug= set to 1 to enable DEBUG messages
-  @param [in] grant_type= valid values:
-    @li password
-    @li authorization_code
-    @li detect - will check if access_token exists, if not will use sas_services
-        if a SASStudioV session else authorization_code.  Default option.
-    @li sas_services - will use oauth_bearer=sas_services.
-  @param [in] uri= The uri of the running job for which to fetch the status,
-    in the format `/jobExecution/jobs/$UUID` (unquoted).
-
-  @param [out] result= (WEBOUT_JSON) The result type to capture.  Resolves
-  to "_[column name]" from the results table when parsed with the JSON libname
-  engine.  Example values:
-    @li WEBOUT_JSON
-    @li WEBOUT_TXT
-  A job whose webout is a binary file registers it under its own name -
-  `_webout.pdf`, `_webout.xlsx` and so on - and a dotted key cannot be
-  requested through this parameter.  When the requested member is absent the
-  macro falls back to the first `_WEBOUT*` member of the results that holds a
-  files uri, so a binary webout is returned without the caller naming it.
-
-  @param [out] outref= (0) The output fileref to which to write the results
-  @param [out] outlib= (0) The output library to which to assign the results
-    (assumes the data is in JSON format)
-
-
-  @version VIYA V.03.05
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mp_binarycopy.sas
-  @li mp_replace.sas
-  @li mf_getplatform.sas
-  @li mf_existfileref.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-
-**/
 
 %macro mv_getjobresult(uri=0
     ,access_token_var=ACCESS_TOKEN
@@ -30678,98 +21279,6 @@ run;
 %end;
 
 %mend mv_getjobresult;
-/**
-  @file
-  @brief Extract the status from a running SAS Viya job
-  @details Extracts the status from a running job and appends it to an output
-  dataset with the following structure:
-
-      | uri                                                           | state   | timestamp          |
-      |---------------------------------------------------------------|---------|--------------------|
-      | /jobExecution/jobs/5cebd840-2063-42c1-be0c-421ec3e1c175/state | running | 15JAN2021:12:35:08 |
-
-  To query the running job, you need the URI.  Sample code for achieving this
-  is provided below.
-
-  ## Example
-
-  First, compile the macros:
-
-      filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Next, create a long running job (in this case, a web service):
-
-      filename ft15f001 temp;
-      parmcards4;
-        data ;
-          rand=ranuni(0)*1000;
-          do x=1 to rand;
-            y=rand*4;
-            output;
-          end;
-        run;
-        data _null_;
-          call sleep(5,1);
-        run;
-      ;;;;
-      %mv_createwebservice(path=/Public/temp,name=demo)
-
-  Execute it, grab the uri, and finally, check the job status:
-
-      %mv_jobexecute(path=/Public/temp
-        ,name=demo
-        ,outds=work.info
-      )
-
-      data _null_;
-        set work.info;
-        if method='GET' and rel='state';
-        call symputx('uri',uri);
-      run;
-
-      %mv_getjobstate(uri=&uri,outds=results)
-
-  You can run this macro as part of a loop to await the final 'completed'
-  status.
-  The full list of status values is:
-
-  @li idle
-  @li pending
-  @li running
-  @li canceled
-  @li completed
-  @li failed
-
-  If you have one or more jobs that you'd like to wait for completion you can
-  also use the [mv_jobwaitfor](/mv__jobwaitfor_8sas.html) macro.
-
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= valid values:
-    @li password
-    @li authorization_code
-    @li detect - will check if access_token exists, if not will use sas_services
-        if a SASStudioV session else authorization_code.
-    @li sas_services - will use oauth_bearer=sas_services.
-  @param [in] uri= The uri of the running job for which to fetch the status,
-    in the format `/jobExecution/jobs/$UUID/state` (unquoted).
-  @param [out] outds= The output dataset in which to APPEND the status. Three
-    fields are appended:  `CHECK_TM`, `URI` and `STATE`. If the dataset does not
-    exist, it is created.
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-
-  @sasjslint {"maxLineLength": 102}
-**/
-
 %macro mv_getjobstate(uri=0,outds=work.mv_getjobstate
     ,contextName=SAS Job Execution compute context
     ,access_token_var=ACCESS_TOKEN
@@ -30850,49 +21359,6 @@ run;
 filename &fname0 clear;
 
 %mend mv_getjobstate;
-/**
-  @file mv_getusergroups.sas
-  @brief Creates a dataset with a list of groups for a particular user
-  @details If using outside of Viya SPRE, then an access token is needed.
-
-  Compile the macros here:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Then run the macro!
-
-      %mv_getusergroups(&sysuserid,outds=users)
-
-  @param [in] user The username for which to return the list of groups
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= (sas_services)
-    Valid values are "password" or "authorization_code" (unquoted).
-  @param [out] outds= (work.mv_getusergroups)
-    The library.dataset to be created that contains the list of groups. Format:
-  |version|id|implicit|name|providerId|
-  |---|---|---|---|---|
-  |1|viyagroup18|0|SAS Viyagroup18|ldap|
-
-  The output contains only the columns above, and rows without a name are
-  excluded. A user the server does not know returns zero rows.
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_existvar.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
-
-**/
-
 %macro mv_getusergroups(user
     ,outds=work.mv_getusergroups
     ,access_token_var=ACCESS_TOKEN
@@ -30975,67 +21441,6 @@ filename &fname1 clear;
 %end;
 
 %mend mv_getusergroups;
-/**
-  @file mv_getusers.sas
-  @brief Creates a dataset with a list of users
-  @details First, be sure you have an access token (which requires an app token)
-
-  Using the macros here:
-
-      filename mc url
-      "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  An administrator needs to set you up with an access code:
-
-      %mv_registerclient(outds=client)
-
-  Navigate to the url from the log (opting in to the groups) and paste the
-  access code below:
-
-      %mv_tokenauth(inds=client,code=wKDZYTEPK6)
-
-  Now we can run the macro!
-
-      %mv_getusers(outds=users)
-
-  Output (lengths are dynamic):
-
-      ordinal_root num,
-      ordinal_items num,
-      version num,
-      id char(20),
-      name char(23),
-      providerId char(4),
-      type char(4),
-      creationTimeStamp char(24),
-      modifiedTimeStamp char(24),
-      state char(6)
-
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] grant_type= (sas_services) Valid values:
-    * password
-    * authorization_code
-    * detect - will check if access_token exists, if not will use sas_services
-      if a SASStudioV session else authorization_code.
-    * sas_services - will use oauth_bearer=sas_services
-
-  @param [out] outds= (work.mv_getusers)
-    The library.dataset to be created that contains the list of groups
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-
-**/
-
 %macro mv_getusers(outds=work.mv_getusers
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -31093,40 +21498,6 @@ filename &fname1 clear;
 libname &libref1 clear;
 
 %mend mv_getusers;
-/**
-  @file mv_getviyafileextparms.sas
-  @brief Reads the VIYA file-extension type definition and returns selected
-    values in SAS macro variables
-
-  @details Content is derived from the following endpoint:
-    "https://${serverUrl}/types/types?limit=999999"
-
-  @param [in] ext File extension to retrieve property info for.
-  @param [out] propertiesVar= SAS macro variable name that will contain
-    the 'properties' object json, if found, else blank.
-  @param [out] typeDefNameVar= SAS macro variable name that will contain
-    the 'typeDefName' property value, if found, else blank.
-  @param [out] mediaTypeVar= SAS macro variable name that will contain
-    the 'mediaType' property value, if found, else blank.
-  @param [out] viyaFileExtRespLibDs (work.mv_getViyaFileExtParmsResponse)
-    Library.name of the dataset to receive the local working copy of the initial
-    response that requests all file extension details. Created once per session
-    to avoid multiple api calls.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_existds.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_getuniquename.sas
-  @li mf_getvalue.sas
-  @li mf_isblank.sas
-  @li mf_nobs.sas
-  @li mp_abort.sas
-
-**/
-
 %macro mv_getviyafileextparms(
   ext,
   typeDefNameVar=,
@@ -31346,64 +21717,6 @@ libname &libref1 clear;
   %end;
 
 %mend mv_getviyafileextparms;
-/**
-  @file
-  @brief Executes a SAS Viya Job
-  @details Triggers a SAS Viya Job, with optional URL parameters, using
-  the JES web app.
-
-  First, compile the macros:
-
-      filename mc url
-      "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Then, execute the job!
-
-      %mv_jobexecute(path=/Public/folder
-        ,name=somejob
-      )
-
-  Example with parameters:
-
-      %mv_jobexecute(path=/Public/folder
-        ,name=somejob
-        ,paramstring=%str("macvarname":"macvarvalue","answer":42)
-      )
-
-  @param [in] access_token_var= The global macro variable to contain the access
-    token
-  @param [in] grant_type= valid values:
-    @li password
-    @li authorization_code
-    @li detect - will check if access_token exists, if not will use sas_services
-      if a SASStudioV session else authorization_code.  Default option.
-    @li sas_services - will use oauth_bearer=sas_services
-
-  @param [in] path= The SAS Drive path to the job being executed
-  @param [in] name= The name of the job to execute
-  @param [in] paramstring= A JSON fragment with name:value pairs, eg:
-    `"name":"value"` or "name":"value","name2":42`.  This will need to be
-    wrapped in `%str()`.
-
-  @param [in] contextName= Context name with which to run the job.
-    Default = `SAS Job Execution compute context`
-  @param [in] mdebug= set to 1 to enable DEBUG messages
-  @param [out] outds= (work.mv_jobexecute) The output dataset containing links
-
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mv_getfoldermembers.sas
-
-**/
-
 %macro mv_jobexecute(path=0
     ,name=0
     ,contextName=SAS Job Execution compute context
@@ -31534,137 +21847,6 @@ run;
   libname &libref;
 %end;
 %mend mv_jobexecute;
-/**
-  @file
-  @brief Execute a series of job flows
-  @details Very (very) simple flow manager.  Jobs execute in sequential waves,
-  all previous waves must finish successfully.
-
-  The input table is formed as per below.  Each observation represents one job.
-  Each variable is converted into a macro variable with the same name.
-
-  ## Input table (minimum variables needed)
-
-  @li _PROGRAM - Provides the path to the job itself
-  @li FLOW_ID - Numeric value, provides sequential ordering capability. Is
-    optional, will default to 0 if not provided.
-  @li _CONTEXTNAME - Dictates which context should be used to run the job. If
-    blank, or not provided, will default to `SAS Job Execution compute context`.
-
-  Any additional variables provided in this table are converted into macro
-  variables and passed into the relevant job.
-
-  |_PROGRAM| FLOW_ID (optional)| _CONTEXTNAME (optional) |
-  |---|---|---|
-  |/Public/jobs/somejob1|0|SAS Job Execution compute context|
-  |/Public/jobs/somejob2|0|SAS Job Execution compute context|
-
-  ## Output table (minimum variables produced)
-
-  @li _PROGRAM - the SAS Drive path of the job
-  @li URI - the URI of the executed job
-  @li STATE - the completed state of the job
-  @li TIMESTAMP - the datetime that the job completed
-  @li JOBPARAMS - the parameters that were passed to the job
-  @li FLOW_ID - the id of the flow in which the job was executed
-
-  ![https://i.imgur.com/nZE9PvT.png](https://i.imgur.com/nZE9PvT.png)
-
-  To avoid hammering the box with many hits in rapid succession, a one
-  second pause is made between every request.
-
-
-  ## Example
-
-  First, compile the macros:
-
-      filename mc url
-      "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Next, create some jobs (in this case, as web services):
-
-      filename ft15f001 temp;
-      parmcards4;
-        %put this is job: &_program;
-        %put this was run in flow &flow_id;
-        data ;
-          rand=ranuni(0)*&macrovar1;
-          do x=1 to rand;
-            y=rand*&macrovar2;
-            if y=100 then abort;
-            output;
-          end;
-        run;
-      ;;;;
-      %mv_createwebservice(path=/Public/temp,name=demo1)
-      %mv_createwebservice(path=/Public/temp,name=demo2)
-
-  Prepare an input table with 60 executions:
-
-      data work.inputjobs;
-        _contextName='SAS Job Execution compute context';
-        do flow_id=1 to 3;
-          do i=1 to 20;
-            _program='/Public/temp/demo1';
-            macrovar1=10*i;
-            macrovar2=4*i;
-            output;
-            i+1;
-            _program='/Public/temp/demo2';
-            macrovar1=40*i;
-            macrovar2=44*i;
-            output;
-          end;
-        end;
-      run;
-
-  Trigger the flow
-
-      %mv_jobflow(inds=work.inputjobs
-        ,maxconcurrency=4
-        ,outds=work.results
-        ,outref=myjoblog
-      )
-
-      data _null_;
-        infile myjoblog;
-        input; put _infile_;
-      run;
-
-
-  @param [in] access_token_var= The global macro variable to contain the
-              access token
-  @param [in] grant_type= valid values:
-      @li password
-      @li authorization_code
-      @li detect - will check if access_token exists, if not will use
-        sas_services if a SASStudioV session else authorization_code.  Default
-        option.
-      @li sas_services - will use oauth_bearer=sas_services
-  @param [in] inds= The input dataset containing a list of jobs and parameters
-  @param [in] maxconcurrency= The max number of parallel jobs to run. Default=8.
-  @param [in] raise_err=0 Set to 1 to raise SYSCC when a job does not complete
-            succcessfully
-  @param [in] mdebug= set to 1 to enable DEBUG messages
-  @param [out] outds= The output dataset containing the results
-  @param [out] outref= The output fileref to which to append the log file(s).
-
-  @version VIYA V.03.05
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mf_nobs.sas
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getvarlist.sas
-  @li mf_existvarlist.sas
-  @li mv_jobwaitfor.sas
-  @li mv_jobexecute.sas
-
-  @sasjslint {"maxLineLength": 98}
-**/
-
 %macro mv_jobflow(inds=0,outds=work.mv_jobflow
     ,maxconcurrency=8
     ,access_token_var=ACCESS_TOKEN
@@ -31847,9 +22029,6 @@ data;run;%let jdswaitfor=&syslast;
     %let completed=0;
     proc sql; drop table &jdsrunning;
     %do jid=1 %to &jcnt;
-      /**
-        * now we can execute the jobs up to the maxconcurrency setting
-        */
       %if "&&job&jid" ne "0" %then %do; /* this var is zero if job finished */
 
         /* check to see if the job finished in the previous round */
@@ -31961,112 +22140,6 @@ data;run;%let jdswaitfor=&syslast;
 %end;
 
 %mend mv_jobflow;
-/**
-  @file
-  @brief Takes a table of running jobs and waits for ANY/ALL of them to complete
-  @details Will poll `/jobs/{jobId}/state` at set intervals until ANY or ALL
-  jobs are completed.  Completion is determined by reference to the returned
-  _state_, as per the following table:
-
-  | state     | Wait? | Notes|
-  |-----------|-------|------|
-  | idle      | yes   | We assume processing will continue. Beware of idle sessions with no code submitted! |
-  | pending   | yes   | Job is preparing to run |
-  | running   | yes   | Job is running|
-  | canceled  | no    | Job was cancelled|
-  | completed | no    | Job finished - does not mean it was successful.  Check stateDetails|
-  | failed    | no    | Job failed to execute, could be a problem when calling the apis|
-
-  ## Example
-
-  First, compile the macros:
-
-      filename mc url
-      "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-  Next, create a job (in this case, as a web service):
-
-      filename ft15f001 temp;
-      parmcards4;
-        data ;
-          rand=ranuni(0)*1000000;
-          do x=1 to rand;
-            y=rand*x;
-            output;
-          end;
-        run;
-      ;;;;
-      %mv_createwebservice(path=/Public/temp,name=demo)
-
-  Then, execute the job,multiple times, and wait for them all to finish:
-
-      %mv_jobexecute(path=/Public/temp,name=demo,outds=work.ds1)
-      %mv_jobexecute(path=/Public/temp,name=demo,outds=work.ds2)
-      %mv_jobexecute(path=/Public/temp,name=demo,outds=work.ds3)
-      %mv_jobexecute(path=/Public/temp,name=demo,outds=work.ds4)
-
-      data work.jobs;
-        set work.ds1 work.ds2 work.ds3 work.ds4;
-        where method='GET' and rel='state';
-      run;
-
-      %mv_jobwaitfor(ALL,inds=work.jobs,outds=work.jobstates)
-
-  Delete the job:
-
-      %mv_deletejes(path=/Public/temp,name=demo)
-
-  @param [in] access_token_var= The global macro variable to contain the access
-    token
-  @param [in] grant_type= valid values:
-
-      - password
-      - authorization_code
-      - detect - will check if access_token exists, if not will use sas_services
-        if a SASStudioV session else authorization_code.  Default option.
-      - sas_services - will use oauth_bearer=sas_services
-
-  @param [in] action=Either ALL (to wait for every job) or ANY (if one job
-    completes, processing will continue).  Default=ALL.
-  @param [in] inds= The input dataset containing the list of job uris, in the
-    following format:  `/jobExecution/jobs/&JOBID.` (a trailing `/state`
-    suffix, as returned by the mv_jobexecute state link, is also
-    accepted and will be stripped) and the corresponding job name.
-    The uri should be in a `uri` variable, and the job path/name
-    should be in a `_program` variable.
-  @param [in] raise_err=0 Set to 1 to raise SYSCC when a job does not complete
-              succcessfully
-  @param [in] mdebug= set to 1 to enable DEBUG messages
-  @param [out] outds= The output dataset containing the list of states by job
-    (default=work.mv_jobexecute)
-  @param [out] outref= A fileref to which the spawned job logs should be
-    appended.
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_existvar.sas
-  @li mf_nobs.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mv_getjoblog.sas
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> Dependencies </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_existvar.sas
-  @li mf_nobs.sas
-  @li mv_getjoblog.sas
-
-  @sasjslint {"maxLineLength": 109}
-**/
-
 %macro mv_jobwaitfor(action
     ,access_token_var=ACCESS_TOKEN
     ,grant_type=sas_services
@@ -32243,94 +22316,6 @@ run;
   filename &fname0 clear;
 %end;
 %mend mv_jobwaitfor;
-/**
-  @file mv_registerclient.sas
-  @brief Register Client and Secret (admin task)
-  @details When building apps on SAS Viya, a client id and secret are usually
-  required.  In order to generate them, the Consul Token is required.  To access
-  this token, you need to be a system administrator (it is not enough to be in
-  the SASAdministrator group in SAS Environment Manager).
-
-  If you are registering a lot of clients / secrets, you may find it more
-  convenient to use the [Viya Token Generator]
-  (https://sasjs.io/apps/#viya-client-token-generator) (a SASjs Web App to
-  automate the generation of clients & secrets with various settings).
-
-  For further information on clients / secrets, see;
-  @li https://developer.sas.com/docs/rest-apis/getting-started/authentication
-  @li https://blogs.sas.com/content/sgf/2023/02/07/authentication-to-sas-viya/
-  @li https://cli.sasjs.io/faq/#how-can-i-obtain-a-viya-client-and-secret
-
-  The default viyaroot location is: `/opt/sas/viya/config`
-
-  Usage:
-
-      %* compile macros;
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* generate random client details with openid scope;
-      %mv_registerclient(scopes=openid )
-
-      %* generate random client using consul token as input parameter;
-      %mv_registerclient(consul_token=12x34sa43v2345n234lasd)
-
-      %* specific client with just openid scope;
-      %mv_registerclient(client_id=YourClient
-        ,client_secret=YourSecret
-        ,scopes=openid
-      )
-
-      %* generate random client with 90/180 second access/refresh token expiry;
-      %mv_registerclient(scopes=openid
-        ,access_token_validity=90
-        ,refresh_token_validity=180
-      )
-
-  @param [in,out] client_id= The client name.  Auto generated if blank.
-  @param [in,out] client_secret= Client secret.  Auto generated if client is
-    blank.
-  @param [in] consul_token= (0) Provide the actual consul token value here if
-    using Viya 4 or above.
-  @param [in] scopes= (openid) List of space-seperated unquoted scopes
-  @param [in] grant_type= (authorization_code|refresh_token) Valid values are
-    "password" or "authorization_code" (unquoted).  Pipe seperated.
-  @param [out] outds=(mv_registerclient) The dataset to contain the registered
-    client id and secret
-  @param [in] access_token_validity= (DEFAULT) The access token duration in
-    seconds.  A value of DEFAULT will omit the entry (and use system default)
-  @param [in] refresh_token_validity= (DEFAULT)  The duration of validity of the
-    refresh token in seconds.  A value of DEFAULT will omit the entry (and use
-    system default)
-  @param [in] client_name= (DEFAULT) An optional, human readable name for the
-    client.
-  @param [in] required_user_groups= A list of group names. If a user does not
-    belong to all the required groups, the user will not be authenticated and no
-    tokens are issued to this client for that user. If this field is not
-    specified, authentication and token issuance proceeds normally.
-  @param [in] autoapprove= During the auth step the user can choose which scope
-    to apply.  Setting this to true will autoapprove all the client scopes.
-  @param [in] use_session= If true, access tokens issued to this client will be
-    associated with an HTTP session and revoked upon logout or time-out.
-  @param [out] outjson= (_null_) A dataset containing the lines of JSON
-    submitted. Useful for debugging.
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_loc.sas
-  @li mf_getquotedstr.sas
-  @li mf_getuser.sas
-  @li mp_abort.sas
-
-  @sasjslint {"maxLineLength": 82}
-**/
-
 %macro mv_registerclient(client_id=
     ,client_secret=
     ,consul_token=0
@@ -32404,9 +22389,6 @@ data _null_;
   call symputx('access_token',access_token,'l');
 run;
 
-/**
-  * register the new client
-  */
 %let fname2=%mf_getuniquefileref();
 %if x&client_id.x=xx %then %do;
   %let client_id=client_%sysfunc(ranuni(0),hex16.);
@@ -32531,64 +22513,6 @@ filename &fname3 clear;
 libname &libref clear;
 
 %mend mv_registerclient;
-/**
-  @file mv_tokenauth.sas
-  @brief Get initial Refresh and Access Tokens
-  @details Before a Refresh Token can be obtained, the client must be
-    registered by an administrator.  This can be done using the
-    `mv_registerclient` macro, after which the user must visit a URL to get an
-    additional code (if using oauth).
-
-    That code (or username / password) is used here to get the Refresh Token
-    (and an initial Access Token).  THIS MACRO CAN ONLY BE USED ONCE - further
-    access tokens can be obtained using the `mv_gettokenrefresh` macro.
-
-    Access tokens expire frequently (every 10 hours or so) whilst refresh tokens
-    expire periodically (every month or so).  This is all configurable.
-
-  Usage:
-
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-
-      %mv_registerclient(outds=clientinfo)
-
-      %mv_tokenauth(inds=clientinfo,code=LD39EpalOf)
-
-    A great article for explaining all these steps is available here:
-
-    https://blogs.sas.com/content/sgf/2019/01/25/authentication-to-sas-viya/
-
-  @param [in] inds= A dataset containing client_id, client_secret, and auth_code
-  @param [in] outds= A dataset containing access_token and refresh_token
-  @param [in] client_id= The client name
-  @param [in] client_secret= client secret
-  @param [in] grant_type= valid values are "password" or "authorization_code"
-    (unquoted). The default is authorization_code.
-  @param [in] code= ()
-    If grant_type=authorization_code then provide the necessary code here
-  @param [in] user= If grant_type=password then provide the username here
-  @param [in] pass= If grant_type=password then provide the password here
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] refresh_token_var= (REFRESH_TOKEN)
-    The global macro variable to contain the refresh token
-  @param [in] base_uri= The Viya API server location
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_existds.sas
-
-**/
-
 %macro mv_tokenauth(inds=mv_registerclient
     ,outds=mv_tokenauth
     ,client_id=someclient
@@ -32644,9 +22568,6 @@ data _null_;
 run;
 /*data _null_;infile &fref1;input;put _infile_;run;*/
 
-/**
-  * Request access token
-  */
 %if &base_uri=#NOTSET# %then %let base_uri=%mf_getplatform(VIYARESTAPI);
 
 %let fref2=%mf_getuniquefileref();
@@ -32659,10 +22580,6 @@ proc http method='POST' in=&grantstring out=&fref2
           "Content-Type"="application/x-www-form-urlencoded";
 run;
 /*data _null_;infile &fref2;input;put _infile_;run;*/
-
-/**
-  * Extract access / refresh tokens
-  */
 
 %let libref=%mf_getuniquelibref();
 libname &libref JSON fileref=&fref2;
@@ -32680,61 +22597,6 @@ filename &fref1 clear;
 filename &fref2 clear;
 
 %mend mv_tokenauth;
-/**
-  @file mv_tokenrefresh.sas
-  @brief Get an additional access token using a refresh token
-  @details Before an access token can be obtained, a refresh token is required
-    For that, check out the `mv_tokenauth` macro.
-
-  Usage:
-
-      * prep work - register client, get refresh token, save it for later use ;
-      %mv_registerclient(outds=client)
-      %mv_tokenauth(inds=client,code=wKDZYTEPK6)
-      data _null_;
-      file "~/refresh.token";
-      put "&refresh_token";
-      run;
-
-      * now do the things n stuff;
-      data _null_;
-        infile "~/refresh.token";
-        input;
-        call symputx('refresh_token',_infile_);
-      run;
-      %mv_tokenrefresh(client_id=&client
-        ,client_secret=&secret
-      )
-
-  A great article for explaining all these steps is available here:
-
-  https://blogs.sas.com/content/sgf/2019/01/25/authentication-to-sas-viya/
-
-  @param [in] inds= A dataset containing client_id and client_secret
-  @param [in] outds= A dataset containing access_token and refresh_token
-  @param [in] client_id= The client name (alternative to inds)
-  @param [in] client_secret= client secret (alternative to inds)
-  @param [in] grant_type= valid values are "password" or "authorization_code"
-    (unquoted).  The default is authorization_code.
-  @param [in] user= If grant_type=password then provide the username here
-  @param [in] pass= If grant_type=password then provide the password here
-  @param [in] access_token_var= (ACCESS_TOKEN)
-    The global macro variable to contain the access token
-  @param [in] refresh_token_var= (REFRESH_TOKEN)
-    The global macro variable containing the refresh token
-
-  @version VIYA V.03.04
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-  <h4> SAS Macros </h4>
-  @li mp_abort.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquelibref.sas
-  @li mf_existds.sas
-
-**/
-
 %macro mv_tokenrefresh(inds=mv_registerclient
     ,outds=mv_tokenrefresh
     ,client_id=someclient
@@ -32776,9 +22638,6 @@ options noquotelenmax;
   ,msg=%str(client / secret must both be provided)
 )
 
-/**
-  * Request access token
-  */
 %local base_uri; /* location of rest apis */
 %let base_uri=%mf_getplatform(VIYARESTAPI);
 
@@ -32795,10 +22654,6 @@ proc http method='POST'
 run;
 /*data _null_;infile &fref1;input;put _infile_;run;*/
 
-/**
-  * Extract access / refresh tokens
-  */
-
 %let libref=%mf_getuniquelibref();
 libname &libref JSON fileref=&fref1;
 
@@ -32814,59 +22669,6 @@ libname &libref clear;
 filename &fref1 clear;
 
 %mend mv_tokenrefresh;
-/**
-  @file
-  @brief Send data to/from the SAS Viya Job Execution Service
-  @details This macro should be added to the start of each Job Execution
-  Service, **immediately** followed by a call to:
-
-        %mv_webout(FETCH)
-
-    This will read all the input data and create same-named SAS datasets in the
-    WORK library.  You can then insert your code, and send data back using the
-    following syntax:
-
-        data some datasets; * make some data ;
-          retain some columns;
-        run;
-
-        %mv_webout(OPEN)
-        %mv_webout(ARR,some)  * Array format, fast, suitable for large tables ;
-        %mv_webout(OBJ,datasets) * Object format, easier to work with ;
-        %mv_webout(CLOSE)
-
-
-  @param [in] action Either OPEN, ARR, OBJ or CLOSE
-  @param [in] ds The dataset to send back to the frontend
-  @param [in] _webout= fileref for returning the json
-  @param [out] fref=(_mvwtemp) Temp fileref to which to write the output
-  @param [out] dslabel= value to use instead of table name for sending to JSON
-  @param [in] fmt= (N) Setting Y converts all vars to their formatted values
-  @param [in] stream=(Y) Change to N if not streaming to _webout
-  @param [in] missing= (NULL) Special numeric missing values can be sent as NULL
-    (eg `null`) or as STRING values (eg `".a"` or `".b"`)
-  @param [in] showmeta= (N) Set to Y to output metadata alongside each table,
-    such as the column formats and types.  The metadata is contained inside an
-    object with the same name as the table but prefixed with a dollar sign - ie,
-    `,"$tablename":{"formats":{"col1":"$CHAR1"},"types":{"COL1":"C"}}`
-  @param [in] maxobs= (MAX) Provide an integer to limit the number of input rows
-    that should be converted to output JSON
-  @param [in] workobs= (0) When set to a positive integer, will create a new
-    output object (WORK) which contains this number of observations from all
-    tables in the WORK library.
-
-  <h4> SAS Macros </h4>
-  @li mp_jsonout.sas
-  @li mf_getuser.sas
-
-  <h4> Related Macros </h4>
-  @li ms_webout.sas
-  @li mm_webout.sas
-
-  @version Viya 3.3
-  @author Allan Bowe, source: https://github.com/sasjs/core
-
-**/
 %macro mv_webout(action,ds,fref=_mvwtemp,dslabel=,fmt=N,stream=Y,missing=NULL
   ,showmeta=N,maxobs=MAX,workobs=0
 );
@@ -33105,17 +22907,6 @@ filename &fref1 clear;
 %end;
 
 %mend mv_webout;
-/**
-  @file ml_gsubfile.sas
-  @brief Compiles the gsubfile.lua lua file
-  @details Writes gsubfile.lua to the work directory
-  and then includes it.
-  Usage:
-
-      %ml_gsubfile()
-
-**/
-
 %macro ml_gsubfile();
 /* a narrow LRECL truncates the wide lines of the library as they
   are written, so widen it for the write as well as the include */
@@ -33158,18 +22949,6 @@ run;
 options lrecl=&optval;
 
 %mend ml_gsubfile;
-/**
-  @file ml_json.sas
-  @brief Compiles the json.lua lua file
-  @details Writes json.lua to the work directory
-  and then includes it.
-  Usage:
-
-      %ml_json()
-
-  @sasjslint {"maxLineLength": 92}
-**/
-
 %macro ml_json();
 /* a narrow LRECL truncates the wide lines of the library as they
   are written, so widen it for the write as well as the include */
@@ -33562,58 +23341,6 @@ run;
 options lrecl=&optval;
 
 %mend ml_json;
-/**
-  @file
-  @brief Returns the type of the format
-  @details
-  Returns the type, eg DATE / DATETIME / TIME (based on hard-coded lookup)
-  else CHAR / NUM.  The lookup lists live in mf_dttmfmts.sas, which is also
-  usable directly in open code.
-
-  This macro may be extended in the future to support custom formats - this
-  would necessitate a call to `dosubl()` for running a proc format with cntlout.
-
-  The function itself takes the following (positional) parameters:
-
-  | PARAMETER | DESCRIPTION |
-  |---|---|
-  |fmtnm| Format name to be tested.  Can be with or without the w.d extension.|
-
-  Usage:
-
-      %mcf_getfmttype()
-
-      data _null_;
-        fmt1=mcf_getfmttype('DATE9.');
-        fmt2=mcf_getfmttype('DATETIME');
-        put (fmt:)(=);
-      run;
-      %put fmt3=%sysfunc(mcf_getfmttype(TIME9.));
-
-  Returns:
-
-  > fmt1=DATE fmt2=DATETIME
-  > fmt3=TIME
-
-  @param [out] wrap= (YES) Choose NO to omit the proc fcmp wrapper.
-  @param [out] lib= (work) The output library in which to create the catalog.
-  @param [out] cat= (sasjs) The output catalog in which to create the package.
-  @param [out] pkg= (utils) The output package in which to create the function.
-    Uses a 3 part format:  libref.catalog.package
-
-  <h4> SAS Macros </h4>
-  @li mcf_init.sas
-  @li mf_dttmfmts.sas
-
-  <h4> Related Programs </h4>
-  @li mcf_getfmttype.test.sas
-  @li mp_init.sas
-
-  @todo "Custom Format Lookups" To enable site-specific formats, make
-  use of a set of SASJS_FMTLIST_(DATATYPE) global variables.
-
-**/
-
 %macro mcf_getfmttype(wrap=YES
   ,lib=WORK
   ,cat=SASJS
@@ -33664,28 +23391,6 @@ endsub;
 %end;
 
 %mend mcf_getfmttype;
-/**
-  @file
-  @brief Sets up the mcf_xx functions
-  @details
-  There is no (efficient) way to determine if an mcf_xx macro has already been
-  invoked.  So, we make use of a global macro variable list to keep track.
-
-  Usage:
-
-      %mcf_init(MCF_LENGTH)
-
-  Returns:
-
-  > 1 (if already initialised) else 0
-
-  @param [in] func The function to be initialised
-
-  <h4> Related Macros </h4>
-  @li mcf_init.test.sas
-
-**/
-
 %macro mcf_init(func
 )/*/STORE SOURCE*/;
 
@@ -33703,54 +23408,6 @@ endsub;
 %end;
 
 %mend mcf_init;
-/**
-  @file
-  @brief Returns the length of a numeric value
-  @details
-  Returns the length, in bytes, of a numeric value.  If the value is
-  missing, then 0 is returned.
-
-  The function itself takes the following (positional) parameters:
-
-  | PARAMETER | DESCRIPTION |
-  |---|---|
-  | var | variable (or value) to be tested|
-
-  Usage:
-
-      %mcf_length()
-
-      data _null_;
-        ina=1;
-        inb=10000000;
-        inc=12345678;
-        ind=.;
-        outa=mcf_length(ina);
-        outb=mcf_length(inb);
-        outc=mcf_length(inc);
-        outd=mcf_length(ind);
-        put (out:)(=);
-      run;
-
-  Returns:
-
-  > outa=3 outb=4 outc=5 outd=0
-
-  @param [out] wrap= (YES) Choose NO to omit the proc fcmp wrapper.
-  @param [out] lib= (work) The output library in which to create the catalog.
-  @param [out] cat= (sasjs) The output catalog in which to create the package.
-  @param [out] pkg= (utils) The output package in which to create the function.
-    Uses a 3 part format:  libref.catalog.package
-
-  <h4> SAS Macros </h4>
-  @li mcf_init.sas
-
-  <h4> Related Programs </h4>
-  @li mcf_length.test.sas
-  @li mp_init.sas
-
-**/
-
 %macro mcf_length(wrap=YES
   ,lib=WORK
   ,cat=SASJS
@@ -33790,54 +23447,6 @@ endsub;
 %end;
 
 %mend mcf_length;
-/**
-  @file
-  @brief Adds a string to a file
-  @details Creates an fcmp function for appending a string to an external file.
-  If the file does not exist, it is created.
-
-  The function itself takes the following (positional) parameters:
-
-  | PARAMETER | DESCRIPTION |
-  |------------|-------------|
-  | filepath $  | full path to the file|
-  | string  $  | string to add to the file |
-  | mode $     | mode of the output - either APPEND (default) or CREATE |
-
-  It returns 0 if successful, or -1 if it fails.
-
-  Usage:
-
-      %mcf_string2file()
-
-      data _null_;
-        rc=mcf_string2file(
-          "%sysfunc(pathname(work))/newfile.txt"
-          , "This is a test"
-          , "CREATE");
-      run;
-
-      data _null_;
-        infile "%sysfunc(pathname(work))/newfile.txt";
-        input;
-        putlog _infile_;
-      run;
-
-  @param [out] wrap= (YES) Choose NO to omit the proc fcmp wrapper.
-  @param [out] lib= (work) The output library in which to create the catalog.
-  @param [out] cat= (sasjs) The output catalog in which to create the package.
-  @param [out] pkg= (utils) The output package in which to create the function.
-    Uses a 3 part format:  libref.catalog.package
-
-  <h4> SAS Macros </h4>
-  @li mcf_init.sas
-
-  <h4> Related Programs </h4>
-  @li mcf_stpsrv_header.test.sas
-  @li mp_init.sas
-
-**/
-
 %macro mcf_string2file(wrap=YES
   ,lib=WORK
   ,cat=SASJS
@@ -33881,62 +23490,6 @@ endsub;
 %end;
 
 %mend mcf_string2file;
-/**
-  @file
-  @brief Appends a text file to a SASjs Stored Program, Viya SAS program, or
-    SAS 9 Stored Process
-  @details Extracts the source code from a SASjs Stored Program, Viya SAS
-  program (file in SAS Drive), or SAS 9 Stored Process, appends the contents
-  of a provided text file, then deletes and recreates the target item with the
-  combined content.
-
-  This is useful for dynamically modifying deployed programs, for example to
-  add test-specific configuration or runtime settings.
-
-  Usage:
-
-      %* compile macros ;
-      filename mc url
-        "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-      %inc mc;
-
-      %* write some content to append;
-      filename append temp;
-      data _null_;
-        file append;
-        put "libname mylib '/some/path';";
-      run;
-
-      %* append to existing program;
-      %mx_append2pgm(/Public/app/common/settings, inref=append)
-
-  @param [in] loc The full path to the Viya SAS program, SAS 9 Stored Process,
-    or SASjs Stored Program in Drive or Metadata, WITHOUT the .sas extension
-    (SASjs only)
-  @param [in] inref= (0) Fileref pointing to the content to be appended to the
-    target program.
-  @param [in] mdebug= (0) Set to 1 to show debug messages in the log
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mm_createstp.sas
-  @li mm_deletestp.sas
-  @li ms_createfile.sas
-  @li ms_deletefile.sas
-  @li mv_createfile.sas
-  @li mv_deletefoldermember.sas
-  @li mx_getcode.sas
-
-  <h4> Related Macros </h4>
-  @li mx_append2pgm.test.sas
-  @li mx_getcode.sas
-  @li mx_createjob.sas
-
-  @author Allan Bowe
-
-**/
-
 %macro mx_append2pgm(loc
     ,inref=0
     ,mdebug=0
@@ -34029,61 +23582,6 @@ run;
 filename &combref clear;
 
 %mend mx_append2pgm;
-/**
-  @file
-  @brief Creates a file in the logical filesystem of the target platform
-  @details When building applications that run on multiple flavours of SAS, it
-  is convenient to use a single macro (like this one) to write a text file -
-  eg a settings file - without worrying about the platform primitive.
-
-  The file is created in the logical filesystem of the target platform (SAS
-  Content folder, SASjs Drive, or metadata folder).  No file is created on a
-  physical filesystem.  Platform behaviour:
-  - SASVIYA: creates a SAS Content file (%mv_createfile)
-  - SASJS: creates a file on SASjs Drive (%ms_createfile)
-  - SAS 9 / metadata: SAS 9 has no "file" concept for Stored Process content,
-    so a type 2 Stored Process is created in metadata (%mm_createstp), with
-    the content loaded as the STP source code
-
-  The alternative would be to compile a generic macro in target-specific
-  folders (SASVIYA, SAS9 and SASJS).  This avoids compiling unnecessary macros
-  at the expense of a more complex sasjsconfig.json setup.
-
-  Usage:
-
-      filename ft15f001 temp;
-      data _null_;
-        file ft15f001;
-        put '%let mysetting=42;';
-      run;
-
-      %* viya:  /Public/app/myapp/settings (Files Service)      ;
-      %* sasjs: /Public/app/myapp/settings.sas (SASjs Drive)    ;
-      %* sas9:  /User Folders/sasdemo/myapp/settings (metadata) ;
-      %let filepath=/Public/app/myapp/settings;
-      %mx_createfile(&filepath, inref=ft15f001)
-
-  @param [in] filepath The full path of the file to create, INCLUDING the
-    filename (must contain at least one `/` delimiter).  On SASjs Server the
-    name should carry the .sas extension if it will be executed as a Stored
-    Program.
-  @param [in] inref= (0) The fileref containing the file content.  A valid
-    fileref is mandatory - if omitted, the macro aborts with an error.
-  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mm_createstp.sas
-  @li ms_createfile.sas
-  @li mv_createfile.sas
-
-  <h4> Related Macros </h4>
-  @li mx_createwebservice.sas
-  @li mx_getcode.sas
-
-**/
-
 %macro mx_createfile(filepath
     ,inref=0
     ,mdebug=0
@@ -34156,56 +23654,6 @@ filename &combref clear;
 %end;
 
 %mend mx_createfile;
-/**
-  @file mx_createjob.sas
-  @brief Create a job in SAS 9, Viya or SASjs
-  @details Creates a Stored Process in SAS 9, a Job Execution Service in SAS
-  Viya, or a Stored Program on SASjs Server - depending on the executing
-  environment.
-
-Usage:
-
-    %* compile macros ;
-    filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-    %inc mc;
-
-    %* write some code;
-    filename ft15f001 temp;
-    parmcards4;
-        data example1;
-          set sashelp.class;
-        run;
-    ;;;;
-
-    %* create the job;
-    %mx_createjob(path=/Public/app/jobs,name=myjob,replace=YES)
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mm_createstp.sas
-  @li ms_createfile.sas
-  @li mv_createjob.sas
-  @li mf_getuniquefileref.sas
-
-  @param [in,out] path= The full folder path where the job will be created
-  @param [in,out] name= Job name.  Avoid spaces.
-  @param [in] desc= The description of the job (optional)
-  @param [in] precode= Space separated list of filerefs, pointing to the code
-    that needs to be attached to the beginning of the job (optional)
-  @param [in] code= (ft15f001) Space seperated fileref(s) of the actual code to
-    be added
-  @param [in] replace= (YES) Select YES to replace any existing job in that
-    location
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-
-  @author Allan Bowe
-
-  <h4> Related Macros </h4>
-  @li mx_createjob.test.sas
-  @li mx_createwebservice.sas
-
-**/
-
 %macro mx_createjob(path=HOME
     ,name=initJob
     ,precode=
@@ -34268,61 +23716,6 @@ filename &tempref "&work/&tmpfile";
 %end;
 filename &tempref clear;
 %mend mx_createjob;
-/**
-  @file mx_createwebservice.sas
-  @brief Create a web service in SAS 9, Viya or SASjs
-  @details Creates a SASJS ready Stored Process in SAS 9, a Job Execution
-  Service in SAS Viya, or a Stored Program on SASjs Server - depending on the
-  executing environment.
-
-Usage:
-
-    %* compile macros ;
-    filename mc url "https://raw.githubusercontent.com/sasjs/core/main/all.sas";
-    %inc mc;
-
-    %* write some code;
-    filename ft15f001 temp;
-    parmcards4;
-        %* fetch any data from frontend ;
-        %webout(FETCH)
-        data example1 example2;
-          set sashelp.class;
-        run;
-        %* send data back;
-        %webout(OPEN)
-        %webout(ARR,example1) * Array format, fast, suitable for large tables ;
-        %webout(OBJ,example2) * Object format, easier to work with ;
-        %webout(CLOSE)
-    ;;;;
-
-    %* create the service (including webout macro and dependencies);
-    %mx_createwebservice(path=/Public/app/common,name=appInit,replace=YES)
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mm_createwebservice.sas
-  @li ms_createwebservice.sas
-  @li mv_createwebservice.sas
-
-  @param [in,out] path= The full folder path where the service will be created
-  @param [in,out] name= Service name.  Avoid spaces.
-  @param [in] desc= The description of the service (optional)
-  @param [in] precode= Space separated list of filerefs, pointing to the code
-    that needs to be attached to the beginning of the service (optional)
-  @param [in] code= (ft15f001) Space seperated fileref(s) of the actual code to
-    be added
-  @param [in] replace= (YES) Select YES to replace any existing service in that
-    location
-  @param [in] mDebug= (0) set to 1 to show debug messages in the log
-
-  @author Allan Bowe
-
-  <h4> Related Macros </h4>
-  @li mx_createjob.sas
-
-**/
-
 %macro mx_createwebservice(path=HOME
     ,name=initService
     ,precode=
@@ -34369,72 +23762,6 @@ Usage:
 %end;
 
 %mend mx_createwebservice;
-/**
-  @file
-  @brief Will execute a SASjs web service on SAS 9, Viya or SASjs Server
-  @details Prepares the input files and retrieves the resulting datasets from
-  the response JSON.
-
-  Note - the _webout fileref should NOT be assigned prior to running this macro.
-
-  @param [in] program The _PROGRAM endpoint to test
-  @param [in] inputfiles=(0) A list of space seperated fileref:filename pairs as
-    follows:
-        inputfiles=inref:filename inref2:filename2
-  @param [in] inputdatasets= (0) All datasets in this space seperated list are
-    converted into SASJS-formatted CSVs (see mp_ds2csv.sas) files and added to
-    the list of `inputfiles` for ingestion.  The dataset will be sent with the
-    same name (no need for a colon modifier).
-  @param [in] inputparams=(0) A dataset containing name/value pairs in the
-    following format:
-    |name:$32|value:$1000|
-    |---|---|
-    |stpmacname|some value|
-    |mustbevalidname|can be anything, oops, %abort!!|
-
-  @param [in] debug= (131) Provide the _debug value.
-  @param [in] mdebug= (0) Set to 1 to provide macro debugging
-  @param [in] viyaresult= (WEBOUT_JSON) The Viya result type to return.  For
-    more info, see mv_getjobresult.sas
-  @param [in] viyacontext= (SAS Job Execution compute context) The Viya compute
-    context on which to run the service
-  @param [out] outlib= (0) Output libref to contain the final tables.  Set to
-    0 if the service output is not in JSON format.
-  @param [out] outref= (0) Output fileref to create, to contain the full _webout
-    response.
-  @param [out] outlogds= (_null_) Name of a dataset to receive the child's log
-    (one column, line).  Populated on Viya, from the job log mv_jobflow
-    collects, and on SASjs Server, from the log the server appends to the
-    response - ms_testservice discards that log unless this is set.  Not
-    populated on SAS 9, where proc stp returns no child log.  On SASjs Server
-    it is only populated when debug is 131 or above: the server appends the log
-    to the response in debug mode, so a lower value returns an empty dataset.
-  @param [out] outstatus= (0) Name of a dataset to receive the outcome of each
-    child run - one row per program, with columns STATE, URI, ERRMSG and
-    PLATFORM.  ERRMSG is only populated on SASjs Server, from the abort block;
-    the Viya job flow carries a state but no message, and SAS 9 gives neither.
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mf_getuniquefileref.sas
-  @li mf_getuniquename.sas
-  @li mp_abort.sas
-  @li mp_binarycopy.sas
-  @li mp_ds2csv.sas
-  @li ms_testservice.sas
-  @li mv_getjobresult.sas
-  @li mv_jobflow.sas
-  @li mf_nobs.sas
-
-  <h4> Related Programs </h4>
-  @li mx_execute.test.sas
-
-  @version 9.4
-  @author Allan Bowe
-
-  @sasjslint {"maxLineLength": 95}
-**/
-
 %macro mx_execute(program,
   inputfiles=0,
   inputdatasets=0,
@@ -34821,33 +24148,6 @@ filename &webref "&webrefpath";
 %end;
 
 %mend mx_execute;
-/**
-  @file
-  @brief Fetches code from Viya Job, SAS 9 STP, or SASjs Server STP
-  @details  When building applications that run on multiple flavours of SAS, it
-  is convenient to use a single macro (like this one) to fetch the source
-  code from a Viya Job, SAS 9 Stored Process, or SASjs Stored Program.
-
-  The alternative would be to compile a generic macro in target-specific
-  folders (SASVIYA, SAS9 and SASJS).  This avoids compiling unnecessary macros
-  at the expense of a more complex sasjsconfig.json setup.
-
-
-  @param [in] loc The full path to the Viya Job, SAS 9 Stored Process or SASjs
-    Stored Program in Drive or Metadata, WITHOUT the .sas extension (SASjs only)
-  @param [out] outref= (0) The fileref to create, which will contain the source
-    code.
-
-  <h4> SAS Macros </h4>
-  @li mf_getplatform.sas
-  @li mm_getstpcode.sas
-  @li ms_getfile.sas
-  @li mv_getjobcode.sas
-
-  @author Allan Bowe
-
-**/
-
 %macro mx_getcode(loc,outref=0
 )/*/STORE SOURCE*/;
 
@@ -34878,37 +24178,6 @@ filename &webref "&webrefpath";
 %else %put &sysmacroname: &platform is unsupported!!!;
 
 %mend mx_getcode;
-/**
-  @file
-  @brief Fetches groups on SAS 9, Viya or SASjs Server
-  @details Returns the same three-column model on each platform. GROUPURI is
-  the native group identifier, GROUPNAME the group name and GROUPDESC the
-  description. Viya user memberships do not supply a description, so GROUPDESC
-  is blank for those rows. Character lengths are 256 bytes. For Viya user
-  memberships, mv_getusergroups caps ID and NAME at 256 bytes; longer values
-  may be truncated before this wrapper receives them.
-
-  @param [in] mdebug= (0) Enable debug messages where supported
-  @param [in] user= (0) Username to filter on, or 0 for all groups
-  @param [in] uid= (0) SASjs Server user identifier to filter on
-  @param [in] repo= (foundation) SAS 9 metadata repository
-  @param [in] access_token_var= (ACCESS_TOKEN) Viya access token variable
-  @param [in] grant_type= (sas_services) Viya authentication grant
-  @param [out] outds= (work.mx_getgroups) Output groups dataset with character
-    GROUPURI, GROUPNAME and GROUPDESC, each length 256 bytes
-
-  <h4> SAS Macros </h4>
-  @li mddl_getgroups.sas
-  @li mf_getplatform.sas
-  @li mf_getuniquename.sas
-  @li mm_getgroups.sas
-  @li mp_abort.sas
-  @li ms_getgroups.sas
-  @li mv_getgroups.sas
-  @li mv_getusergroups.sas
-
-**/
-
 %macro mx_getgroups(
   mdebug=0,
   user=0,

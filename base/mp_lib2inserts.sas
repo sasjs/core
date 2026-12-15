@@ -25,7 +25,8 @@
     @li SAS (default) - suitable for regular proc sql
     @li PGSQL - Used for Postgres databases
   @param [in] maxobs= (max) The max number of observations (per table) to create
-  @param [out] outref= Output fileref in which to create the insert statements.
+  @param [out] outref= (0) Output fileref in which to create the insert
+    statements.
     If it exists, it will be appended to, otherwise it will be created.
   @param [out] schema= (0) The schema of the target database, or the libref.
   @param [in] applydttm= (YES) If YES, any columns using datetime formats will

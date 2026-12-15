@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 # Prepare Lua Macros
@@ -124,7 +125,11 @@ for folder in folders:
     with open('mc_' + folder + '.sas', 'w') as outfile:
         for fname in filenames:
             with open(fname) as infile:
-                outfile.write(infile.read())
+                # Strip the header comment block (first /** at start of line
+                # to the first subsequent **/ at start of line)
+                content = infile.read()
+                content = re.sub(r'^/\*\*.*?^\*\*/\s*', '', content, count=1, flags=re.DOTALL | re.MULTILINE)
+                outfile.write(content)
     with open('mc_' + folder + '.sas', 'r') as c:
         f.write(c.read())
 f.close()

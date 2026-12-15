@@ -168,7 +168,7 @@
     re-applied. Use libref.dataset format.
     DDL as follows:  %mddl_dc_difftable()
   @param [in] key Space seperated list of key variables
-  @param [in] mdebug= Set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
   @param [in] processed_dttm_var= (0) If a variable is being used to mark
     the processed datetime, put the name of the variable here.  It will NOT
     be included in the staged dataset (the load process is expected to

@@ -14,9 +14,10 @@
 
   @param [in] key Provide a key on which to perform the lookup
   @param [in] value Provide a value
-  @param [in] type= either C or N will populate valc and valn respectively.
+  @param [in] type= (C) Either C or N will populate valc and valn respectively.
     C is default.
-  @param [out] libds= define the target table to hold the parameters
+  @param [out] libds= (work.mp_setkeyvalue) Define the target table to hold
+    the parameters
 
   @version 9.2
   @author Allan Bowe

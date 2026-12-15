@@ -52,7 +52,7 @@
 
   @param [in] processed_dttm= (0) Provide a datetime constant in relation to
     the actual load time.  If not provided, current timestamp is used.
-  @param [in] mdebug= set to 1 to enable DEBUG messages and preserve outputs
+  @param [in] mdebug= (0) Set to 1 to enable DEBUG messages and preserve outputs
   @param [out] loadref= (0) Provide a unique key to reference the load,
     otherwise a UUID will be generated.
 

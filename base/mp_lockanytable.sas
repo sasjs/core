@@ -11,7 +11,7 @@
     @li UNLOCK - Unlocks the table
   @param [in] lib= (WORK) The libref of the table to lock.  Should already be
     assigned.
-  @param [in] ds= The dataset to lock
+  @param [in] ds= (0) The dataset to lock
   @param [in] ref= A meaningful reference to enable the lock to be traced. Max
     length is 200 characters.
   @param [out] ctl_ds= (0) The control table which controls the actual locking.
